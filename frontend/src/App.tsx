@@ -34,7 +34,7 @@ import MobileBottomNav from './components/MobileBottomNav';
 import FloatingOrbs from './components/FloatingOrbs';
 import ShaderBackground from './components/ShaderBackground';
 import Tifanny from './components/Tifanny';
-import { withViewTransition, morphInto } from './utils/viewTransition';
+import { withViewTransition } from './utils/viewTransition';
 
 // Baslik harf harf yalnizca ilk goruntulemede animasyonlanir. memo: App'in her
 // render'inda 15 motion.span'in yeniden olusturulmasini engeller.
@@ -681,12 +681,8 @@ function App() {
         return;
       }
     }
-    // SM3.0: tiklanan oda karti buyuyerek oda ekranina donusur
-    morphInto(
-      document.querySelector(`[data-room-card="${room.id}"]`),
-      '[data-room-screen]',
-      () => { setActiveRoom(room); setRoomId(room.name); setInRoom(true); },
-    );
+    // Odaya giris aninda olur; oda ekrani yalnizca kisa ve hafif belirir (CSS .room-enter)
+    setActiveRoom(room); setRoomId(room.name); setInRoom(true);
   };
 
   const handleCreateRoom = async (data: { name: string; description?: string; isPrivate: boolean }) => {
@@ -901,10 +897,8 @@ function App() {
   // Lobiye dön: ses odalarında oturum arkaplanda mount kalır, ses sürer
   // (Discord tarzı). Yazı odalarında tutmanın anlamı yok — tam kapat.
   const handleReturnToLobby = () => {
-    withViewTransition(() => {
-      if (isVoiceStyle) { setInRoom(false); setRoomDMUser(null); }
-      else handleDisconnectRoom();
-    });
+    if (isVoiceStyle) { setInRoom(false); setRoomDMUser(null); }
+    else handleDisconnectRoom();
   };
 
   // Oda oturumu ağacı: activeRoom set olduğu sürece mount kalır; lobideyken
@@ -938,7 +932,7 @@ function App() {
   );
 
   const roomTree = activeRoom && (
-      <div key="room-session" data-room-screen className={inRoom ? 'flex h-[100dvh] overflow-hidden bg-bg-base' : 'hidden'}>
+      <div key="room-session" data-room-screen className={inRoom ? 'room-enter flex h-[100dvh] overflow-hidden bg-bg-base' : 'hidden'}>
         {/* Sol Mini Dock */}
         <MiniDock
           avatarId={avatarId}
