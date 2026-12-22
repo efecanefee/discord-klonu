@@ -1,0 +1,69 @@
+{
+  "name": "sandalyecimetin-desktop",
+  "productName": "SandalyeciMetin",
+  "version": "1.0.0",
+  "description": "SandalyeciMetin masaüstü uygulaması",
+  "author": "Efecan Efe",
+  "main": "src/main.js",
+  "appUrl": "https://sandalyecimetin.vercel.app",
+  "private": true,
+  "scripts": {
+    "start": "electron .",
+    "dist": "electron-builder --win",
+    "release": "electron-builder --win --publish always"
+  },
+  "dependencies": {
+    "electron-updater": "6.8.11",
+    "uiohook-napi": "1.5.5"
+  },
+  "devDependencies": {
+    "electron": "^45.8.2",
+    "electron-builder": "^26.18.0"
+  },
+  "build": {
+    "appId": "com.efecanefee.sandalyecimetin",
+    "productName": "SandalyeciMetin",
+    "artifactName": "${productName}-Kurulum-${version}.${ext}",
+    "directories": {
+      "output": "dist",
+      "buildResources": "build"
+    },
+    "files": [
+      "src/**/*",
+      "build/icon.png",
+      "package.json"
+    ],
+    "win": {
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "icon": "build/icon.png"
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "SandalyeciMetin",
+      "installerLanguages": [
+        "tr_TR"
+      ],
+      "language": "1055"
+    },
+    "publish": [
+      {
+        "provider": "github",
+        "owner": "efecanefee",
+        "repo": "discord-klonu",
+        "releaseType": "release"
+      }
+    ],
+    "npmRebuild": false
+  }
+}

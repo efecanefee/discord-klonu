@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; style-src 'unsafe-inline'; script-src 'self'">
+  <title>Ekran paylaş</title>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      margin: 0; font-family: "Segoe UI", system-ui, sans-serif;
+      background: #0F172A; color: #E2E8F0; display: flex; flex-direction: column; height: 100vh;
+    }
+    header { padding: 16px 20px 8px; }
+    h1 { margin: 0; font-size: 17px; font-weight: 600; }
+    .tabs { display: flex; gap: 6px; padding: 8px 20px; }
+    .tab {
+      border: 1px solid #334155; background: transparent; color: #94A3B8;
+      padding: 6px 14px; border-radius: 999px; cursor: pointer; font-size: 13px;
+    }
+    .tab.active { background: #3B82F6; border-color: #3B82F6; color: #fff; }
+    main {
+      flex: 1; overflow-y: auto; padding: 8px 20px;
+      display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 12px; align-content: start;
+    }
+    .src {
+      border: 2px solid transparent; border-radius: 12px; background: #1E293B; padding: 8px;
+      cursor: pointer; text-align: left; color: inherit; font: inherit;
+    }
+    .src:hover { border-color: #475569; }
+    .src.selected { border-color: #3B82F6; }
+    .src img { width: 100%; aspect-ratio: 16 / 9; object-fit: contain; background: #020617; border-radius: 8px; display: block; }
+    .src span { display: block; margin-top: 6px; font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .empty { color: #64748B; font-size: 13px; }
+    footer { display: flex; align-items: center; gap: 10px; padding: 14px 20px; border-top: 1px solid #1E293B; }
+    label { display: flex; align-items: center; gap: 8px; font-size: 13px; color: #CBD5E1; margin-right: auto; cursor: pointer; }
+    button.action { border: 0; border-radius: 10px; padding: 9px 18px; font-size: 13px; cursor: pointer; font-weight: 600; }
+    #cancel { background: #1E293B; color: #CBD5E1; }
+    #share { background: #3B82F6; color: #fff; }
+    #share:disabled { opacity: .4; cursor: default; }
+  </style>
+</head>
+<body>
+  <header><h1>Ne paylaşmak istiyorsun?</h1></header>
+  <div class="tabs">
+    <button class="tab active" data-kind="screen">Ekranlar</button>
+    <button class="tab" data-kind="window">Pencereler</button>
+  </div>
+  <main id="list"><div class="empty">Yükleniyor…</div></main>
+  <footer>
+    <label><input type="checkbox" id="audio" checked> Bilgisayar sesini de paylaş</label>
+    <button class="action" id="cancel">Vazgeç</button>
+    <button class="action" id="share" disabled>Paylaş</button>
+  </footer>
+  <script src="picker.js"></script>
+</body>
+</html>

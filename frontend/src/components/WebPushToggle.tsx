@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { BellRing, Loader2 } from 'lucide-react';
 import { getPushState, enableWebPush, disableWebPush, type PushState } from '../utils/webPush';
+import { isDesktopApp } from '../utils/desktop';
 
 const HINT: Record<PushState, string> = {
   unsupported: 'Bu tarayıcı push bildirimlerini desteklemiyor. iPhone’da önce siteyi Ana Ekrana ekle.',
@@ -47,7 +48,9 @@ const WebPushToggle: React.FC = () => {
         <BellRing size={18} className={`mt-0.5 shrink-0 ${on ? 'text-primary-main' : 'text-text-muted'}`} />
         <div className="flex flex-col min-w-0">
           <span className="font-semibold text-text-main">Telefona / Masaüstüne Push Bildirim</span>
-          <span className="text-xs text-text-muted mt-1">{state ? HINT[state] : 'Kontrol ediliyor...'}</span>
+          <span className="text-xs text-text-muted mt-1">{state === 'unsupported' && isDesktopApp()
+            ? 'Masaüstü uygulamasında gerekmiyor: uygulama sistem tepsisinde açık kaldıkça bildirimler gelir.'
+            : state ? HINT[state] : 'Kontrol ediliyor...'}</span>
         </div>
       </div>
       <button

@@ -1,4 +1,5 @@
 import { useEffect, useRef } from 'react';
+import { getDesktopApp } from '../utils/desktop';
 
 interface UseKeybindsOptions {
     /** Bas-konuş etkin mi (settings.pushToTalk) */
@@ -22,7 +23,9 @@ const isTypingTarget = (target: EventTarget | null): boolean => {
 
 /**
  * Global klavye kısayolları: bas-konuş (basılı tut) + mikrofon aç/kapat (tek basış).
- * NOT: Tarayıcı sekmesi odakta değilken tuşlar yakalanamaz (web sınırı).
+ * NOT: Tarayıcıda sekme odakta değilken tuşlar yakalanamaz (web sınırı).
+ * Masaüstü uygulamasında aynı tuşlar oyundayken de çalışır: uygulama penceresi
+ * odakta değilken basılan tuşları sistem genelinde dinleyip buraya iletir.
  */
 export function useKeybinds({ pttEnabled, pttKey, muteToggleKey, onPTTDown, onPTTUp, onMuteToggle }: UseKeybindsOptions) {
     // Callback'leri ref'te tut — listener'ı yeniden bağlamadan her zaman en güncelini çağır
@@ -31,6 +34,8 @@ export function useKeybinds({ pttEnabled, pttKey, muteToggleKey, onPTTDown, onPT
 
     // PTT tuşunun basılı olup olmadığını takip et (keydown tekrarını engelle)
     const pttHeld = useRef(false);
+    // Masaüstü uygulamasının sistem geneli tuş dinleyicisi çalışıyor mu
+    const globalHookActive = useRef(false);
 
     useEffect(() => {
         const handleKeyDown = (e: KeyboardEvent) => {
@@ -67,13 +72,40 @@ export function useKeybinds({ pttEnabled, pttKey, muteToggleKey, onPTTDown, onPT
             }
         };
 
-        // Sekme odağı kaybolursa PTT'yi bırak (tuş yukarı event'i kaçarsa mikrofon açık kalmasın)
+        // Sekme odağı kaybolursa PTT'yi bırak (tuş yukarı event'i kaçarsa mikrofon açık kalmasın).
+        // Masaüstünde genel dinleyici çalışıyorsa bırakmayı o bildirir: tuş basılıyken
+        // oyuna geçilse de konuşma kesilmesin.
         const handleBlur = () => {
+            if (globalHookActive.current) return;
             if (pttHeld.current) {
                 pttHeld.current = false;
                 cbRef.current.onPTTUp();
             }
         };
+
+        // Masaüstü uygulaması: pencere odakta değilken basılan tuşlar
+        const desktop = getDesktopApp();
+        let unsubscribe: (() => void) | undefined;
+        if (desktop) {
+            desktop.setShortcuts({ ptt: pttEnabled ? pttKey : '', mute: muteToggleKey || '' })
+                .then((active) => { globalHookActive.current = !!active; })
+                .catch(() => { globalHookActive.current = false; });
+            unsubscribe = desktop.onShortcut((type) => {
+                if (type === 'mute-toggle') {
+                    cbRef.current.onMuteToggle?.();
+                } else if (type === 'ptt-down') {
+                    if (pttEnabled && !pttHeld.current) {
+                        pttHeld.current = true;
+                        cbRef.current.onPTTDown();
+                    }
+                } else if (type === 'ptt-up') {
+                    if (pttHeld.current) {
+                        pttHeld.current = false;
+                        cbRef.current.onPTTUp();
+                    }
+                }
+            });
+        }
 
         window.addEventListener('keydown', handleKeyDown);
         window.addEventListener('keyup', handleKeyUp);
@@ -82,6 +114,10 @@ export function useKeybinds({ pttEnabled, pttKey, muteToggleKey, onPTTDown, onPT
             window.removeEventListener('keydown', handleKeyDown);
             window.removeEventListener('keyup', handleKeyUp);
             window.removeEventListener('blur', handleBlur);
+            unsubscribe?.();
+            // Odadan çıkınca oyundayken mikrofon tuşu dinlenmesin
+            desktop?.setShortcuts({}).catch(() => { /* uygulama kapanıyor */ });
+            globalHookActive.current = false;
         };
     }, [pttEnabled, pttKey, muteToggleKey]);
 }

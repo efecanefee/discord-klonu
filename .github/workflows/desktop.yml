@@ -1,0 +1,44 @@
+# Windows masaüstü uygulamasını derler.
+# - Her dalda desktop/ değişince: kurulum dosyası "Artifacts" olarak indirilebilir.
+# - main'de: desktop/package.json'daki sürüm için GitHub Release açılır
+#   (kurulu uygulamalar bu sürümü kendiliğinden indirip günceller).
+#   Yeni sürüm için desktop/package.json'daki "version" artırılır.
+name: Masaüstü uygulaması
+
+on:
+  push:
+    paths:
+      - 'desktop/**'
+      - '.github/workflows/desktop.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    defaults:
+      run:
+        working-directory: desktop
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: desktop/package-lock.json
+      - run: npm ci
+      - name: Derle
+        if: github.ref != 'refs/heads/main'
+        run: npx electron-builder --win --publish never
+      - name: Derle ve yayınla
+        if: github.ref == 'refs/heads/main'
+        run: npx electron-builder --win --publish always
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows-kurulum
+          path: desktop/dist/*.exe
+          if-no-files-found: error

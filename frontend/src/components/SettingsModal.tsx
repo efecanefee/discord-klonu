@@ -6,6 +6,7 @@ import WebPushToggle from './WebPushToggle';
 import { useSettings, THEMES, ACCENTS } from '../contexts/SettingsContext';
 import { createNoiseGate, type NoiseGate } from '../utils/noiseGate';
 import KeybindInput from './KeybindInput';
+import { isDesktopApp, canOfferDesktopDownload, DESKTOP_DOWNLOAD_URL } from '../utils/desktop';
 import { useChatPrefs, unblockUser } from '../utils/chatPrefs';
 import { renderAvatar } from '../constants/avatars';
 
@@ -318,7 +319,12 @@ const SettingsModal: React.FC<SettingsModalProps> = ({ isOpen, onClose, showLast
 
                     <div className="flex items-start gap-2 p-3 text-[11px] text-text-muted">
                       <Info size={13} className="mt-0.5 shrink-0" />
-                      <span>Kısayollar yalnızca tarayıcı sekmesi odaktayken çalışır. Atarken <b>Esc</b> iptal eder, <b>Backspace</b> temizler.</span>
+                      <span>
+                        {isDesktopApp()
+                          ? <>Masaüstü uygulamasında kısayollar oyundayken ve uygulama arka plandayken de çalışır. </>
+                          : <>Kısayollar yalnızca tarayıcı sekmesi odaktayken çalışır.{canOfferDesktopDownload() && <> Oyundayken de çalışması için <a href={DESKTOP_DOWNLOAD_URL} target="_blank" rel="noopener noreferrer" className="text-primary-main hover:underline">masaüstü uygulamasını indir</a>.</>} </>}
+                        Atarken <b>Esc</b> iptal eder, <b>Backspace</b> temizler.
+                      </span>
                     </div>
                   </div>
 

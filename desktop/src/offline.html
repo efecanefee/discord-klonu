@@ -1,0 +1,23 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'self'">
+  <title>Bağlantı yok</title>
+  <style>
+    body { margin: 0; height: 100vh; display: flex; align-items: center; justify-content: center;
+      background: #0F172A; color: #E2E8F0; font-family: "Segoe UI", system-ui, sans-serif; text-align: center; }
+    h1 { font-size: 20px; margin: 0 0 8px; }
+    p { color: #94A3B8; font-size: 14px; margin: 0 0 20px; }
+    button { border: 0; border-radius: 10px; padding: 10px 22px; background: #3B82F6; color: #fff; font-size: 14px; font-weight: 600; cursor: pointer; }
+  </style>
+</head>
+<body>
+  <div>
+    <h1>Sunucuya ulaşılamıyor</h1>
+    <p>İnternet bağlantını kontrol et. Bağlantı gelince otomatik denenecek.</p>
+    <button id="retry">Tekrar dene</button>
+  </div>
+  <script src="offline.js"></script>
+</body>
+</html>
