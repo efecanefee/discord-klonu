@@ -532,6 +532,12 @@ class SignalRService {
         if (this.connection.state !== signalR.HubConnectionState.Connected) return false;
         return this.connection.invoke<boolean>('TogglePin', messageId);
     }
+    // Oda mesajlarında arama (metin, kişi, tarih, ek türü) — veritabanında, 7 günlük geçmişin tamamında
+    public async searchMessages(roomId: string, req: { query?: string; from?: string; after?: number; before?: number; has?: string }): Promise<PinnedMessage[]> {
+        if (this.connection.state !== signalR.HubConnectionState.Connected) throw new Error('Bağlantı yok');
+        return this.connection.invoke<PinnedMessage[]>('SearchMessages', roomId, req);
+    }
+
     public async getPinnedMessages(roomId: string): Promise<PinnedMessage[]> {
         if (this.connection.state !== signalR.HubConnectionState.Connected) return [];
         return this.connection.invoke<PinnedMessage[]>('GetPinnedMessages', roomId);

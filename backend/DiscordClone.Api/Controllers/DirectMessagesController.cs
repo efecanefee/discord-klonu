@@ -48,6 +48,65 @@ namespace DiscordClone.Api.Controllers
         }
 
         /// <summary>
+        /// İki kişi arasındaki mesajlarda arama: metin, gönderen (me/them), tarih aralığı
+        /// (unix ms) ve ek türü (file/image/link). En yeni 50 sonuç döner.
+        /// </summary>
+        [HttpGet("{otherUserId}/search")]
+        public async Task<IActionResult> SearchDirectMessages(string otherUserId,
+            [FromQuery] string? q, [FromQuery] string? from, [FromQuery] long? after, [FromQuery] long? before, [FromQuery] string? has)
+        {
+            var currentUsername = User.Identity?.Name;
+            if (string.IsNullOrEmpty(currentUsername)) return Unauthorized();
+            var currentUser = await _db.Users.AsNoTracking().FirstOrDefaultAsync(u => u.Username == currentUsername);
+            if (currentUser == null) return Unauthorized();
+            var me = currentUser.Id;
+
+            var term = (q ?? "").Trim();
+            if (term.Length > 100) term = term[..100];
+            has = (has ?? "").Trim().ToLowerInvariant();
+            from = (from ?? "").Trim().ToLowerInvariant();
+            if (term.Length == 0 && from.Length == 0 && has.Length == 0 && after == null && before == null)
+                return Ok(Array.Empty<object>());
+
+            var query = _db.DirectMessages.AsNoTracking().Where(m =>
+                ((m.SenderId == me && m.ReceiverId == otherUserId) || (m.SenderId == otherUserId && m.ReceiverId == me))
+                && !m.IsDeleted);
+            if (term.Length > 0)
+            {
+                var pattern = "%" + term.Replace("\\", "\\\\").Replace("%", "\\%").Replace("_", "\\_") + "%";
+                query = query.Where(m => EF.Functions.ILike(m.Content, pattern) || (m.FileName != null && EF.Functions.ILike(m.FileName, pattern)));
+            }
+            if (from == "me") query = query.Where(m => m.SenderId == me);
+            else if (from == "them") query = query.Where(m => m.SenderId == otherUserId);
+            if (after != null)
+            {
+                var a = DateTimeOffset.FromUnixTimeMilliseconds(after.Value).UtcDateTime;
+                query = query.Where(m => m.CreatedAt >= a);
+            }
+            if (before != null)
+            {
+                var b = DateTimeOffset.FromUnixTimeMilliseconds(before.Value).UtcDateTime;
+                query = query.Where(m => m.CreatedAt < b);
+            }
+            query = has switch
+            {
+                "file" => query.Where(m => m.FileUrl != null),
+                "image" => query.Where(m => m.FileUrl != null && m.FileName != null &&
+                    (EF.Functions.ILike(m.FileName, "%.png") || EF.Functions.ILike(m.FileName, "%.jpg") || EF.Functions.ILike(m.FileName, "%.jpeg")
+                     || EF.Functions.ILike(m.FileName, "%.gif") || EF.Functions.ILike(m.FileName, "%.webp"))),
+                "link" => query.Where(m => EF.Functions.ILike(m.Content, "%http://%") || EF.Functions.ILike(m.Content, "%https://%")),
+                _ => query,
+            };
+
+            var results = await query
+                .OrderByDescending(m => m.CreatedAt)
+                .Take(50)
+                .Select(m => new { m.Id, m.SenderId, m.Content, m.CreatedAt, m.FileUrl, m.FileName })
+                .ToListAsync();
+            return Ok(results);
+        }
+
+        /// <summary>
         /// Kullanıcının son konuştuğu kişileri getirir
         /// </summary>
         [HttpGet("recent")]

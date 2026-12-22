@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useRef, useCallback, useMemo } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Send, Check, CheckCheck, X, Pencil, Reply, Smile, Paperclip, Pin, PinOff, MoreVertical, Ban, ShieldCheck } from 'lucide-react';
 import PastedImagePreview from './PastedImagePreview';
@@ -19,6 +19,7 @@ import MuteMenuButton from './MuteMenuButton';
 import SaveMessageButton from './SaveMessageButton';
 import SavedMessagesButton from './SavedMessagesButton';
 import AnchoredPanel from './AnchoredPanel';
+import MessageSearchButton, { type MessageSearchFilters, type MessageSearchResult } from './MessageSearchButton';
 
 // Metindeki http(s) linklerini tıklanabilir yapar; doğrudan resim/GIF linki görsel olarak açılır
 const linkify = (text: string, onDark: boolean): React.ReactNode[] =>
@@ -178,6 +179,49 @@ const DMChatRoom: React.FC<DMChatRoomProps> = ({ currentUser, targetUser, API_BA
     resetKey: targetUser.id,
   });
 
+  // Arama: sunucuda, bu kişiyle olan tüm mesajlarda
+  const searchDm = useCallback(async (f: MessageSearchFilters): Promise<MessageSearchResult[]> => {
+    const params = new URLSearchParams();
+    if (f.query) params.set('q', f.query);
+    if (f.from) params.set('from', f.from);
+    if (f.after != null) params.set('after', String(f.after));
+    if (f.before != null) params.set('before', String(f.before));
+    if (f.has) params.set('has', f.has);
+    const res = await fetch(`${API_BASE_URL}/api/directmessages/${encodeURIComponent(targetUser.id)}/search?${params}`, {
+      headers: { Authorization: `Bearer ${localStorage.getItem('token')}` },
+    });
+    if (!res.ok) throw new Error('search failed');
+    const rows: { id: number; senderId: string; content: string; createdAt: string; fileUrl?: string | null; fileName?: string | null }[] = await res.json();
+    const myAvatar = localStorage.getItem('avatarId') || 'default';
+    return rows.map(r => {
+      const mine = r.senderId === currentUser.id;
+      // Sunucu UTC DateTime'ı "Z" olmadan döndürebilir
+      const iso = /[zZ]|[+-]\d{2}:?\d{2}$/.test(r.createdAt) ? r.createdAt : `${r.createdAt}Z`;
+      return {
+        id: r.id,
+        username: mine ? currentUser.username : targetUser.username,
+        avatarId: mine ? myAvatar : targetUser.avatarId,
+        text: r.content,
+        timestamp: new Date(iso).getTime(),
+        fileUrl: r.fileUrl,
+        fileName: r.fileName,
+      };
+    });
+  }, [API_BASE_URL, targetUser.id, targetUser.username, targetUser.avatarId, currentUser.id, currentUser.username]);
+  const dmSearchPeople = useMemo(() => [
+    { value: 'me', label: 'Ben' },
+    { value: 'them', label: targetUser.username },
+  ], [targetUser.username]);
+  const jumpToDm = (id: number): boolean => {
+    const el = document.getElementById(`msg-${id}`);
+    if (!el) return false;
+    el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    el.classList.remove('msg-flash');
+    void el.offsetWidth;
+    el.classList.add('msg-flash');
+    return true;
+  };
+
   const fetchHistory = async () => {
     setIsLoading(true);
     try {
@@ -322,6 +366,8 @@ const DMChatRoom: React.FC<DMChatRoomProps> = ({ currentUser, targetUser, API_BA
             className={`p-2.5 rounded-xl transition-colors cursor-pointer disabled:opacity-30 disabled:cursor-not-allowed ${isPinned ? 'text-primary-main bg-primary-main/10' : 'text-white/50 hover:text-white hover:bg-white/10'}`}>
             {isPinned ? <PinOff size={18} /> : <Pin size={18} />}
           </button>
+          <MessageSearchButton search={searchDm} people={dmSearchPeople} myUsername={currentUser.username} onJump={jumpToDm} resetKey={targetUser.id}
+            className="relative p-2.5 rounded-xl text-white/50 hover:text-white hover:bg-white/10 transition-colors cursor-pointer" />
           <MuteMenuButton muteKey={dmMuteKey(targetUser.id)} targetLabel="Sohbeti"
             className="p-2.5 rounded-xl text-white/50 hover:text-white hover:bg-white/10 transition-colors cursor-pointer" />
           <SavedMessagesButton className="p-2.5 rounded-xl text-white/50 hover:text-white hover:bg-white/10 transition-colors cursor-pointer" />
