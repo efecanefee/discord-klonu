@@ -1,13 +1,15 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { modalMotion, overlayMotion } from '../utils/motion';
-import { X, Mic, Bell, Monitor, CheckCircle2, Info } from 'lucide-react';
+import { X, Mic, Headphones, Bell, Monitor, CheckCircle2, Info } from 'lucide-react';
 import WebPushToggle from './WebPushToggle';
 import { useSettings, THEMES, ACCENTS } from '../contexts/SettingsContext';
 import { createNoiseGate, type NoiseGate } from '../utils/noiseGate';
 import KeybindInput from './KeybindInput';
 import { useChatPrefs, unblockUser } from '../utils/chatPrefs';
 import { renderAvatar } from '../constants/avatars';
+import { openMicWithFallback } from '../utils/micDevice';
+import { applySinkId } from '../utils/audioOutput';
 
 interface SettingsModalProps {
   isOpen: boolean;
@@ -30,6 +32,12 @@ const SettingsModal: React.FC<SettingsModalProps> = ({ isOpen, onClose, showLast
   // kullanıcı eşiği doğru ayarlayamaz — nereye çektiğini göremez.
   const [micLevel, setMicLevel] = useState(0);
   const previewRef = useRef<{ raw: MediaStream; gate: NoiseGate } | null>(null);
+  // "Kendini Dinle": önizleme mikrofonunu (gürültü kapısı ve filtreyle, yani
+  // karşı tarafın duyacağı haliyle) seçili çıkış cihazından çalar.
+  const [listening, setListening] = useState(false);
+  const [previewStream, setPreviewStream] = useState<MediaStream | null>(null);
+  const [previewError, setPreviewError] = useState<string | null>(null);
+  const loopbackRef = useRef<HTMLAudioElement | null>(null);
 
   useEffect(() => {
     if (isOpen && activeTab === 'audio') {
@@ -64,16 +72,16 @@ const SettingsModal: React.FC<SettingsModalProps> = ({ isOpen, onClose, showLast
 
     (async () => {
       try {
-        const raw = await navigator.mediaDevices.getUserMedia({
-          audio: settings.microphoneId && settings.microphoneId !== 'default'
-            ? { deviceId: { exact: settings.microphoneId } }
-            : true,
-        });
+        // Odadakiyle ayni yol: kayitli mikrofon yoksa varsayilana duser,
+        // gurultu filtresi ayari da ayni sekilde uygulanir.
+        const raw = await openMicWithFallback(settings.microphoneId, { noiseSuppression: settings.noiseSuppression });
         if (cancelled) { raw.getTracks().forEach(t => t.stop()); return; }
 
-        // enabled: false — burada kapi kapatmiyoruz, yalnizca seviye okuyoruz.
-        const gate = createNoiseGate(raw, { threshold: 0, enabled: false });
+        // Kapi ayarlari asagidaki effect'le canli uygulanir; seviye her durumda okunur.
+        const gate = createNoiseGate(raw, { threshold: settings.noiseGateThreshold, enabled: settings.noiseGateEnabled });
         previewRef.current = { raw, gate };
+        setPreviewStream(gate.stream);
+        setPreviewError(null);
 
         const loop = () => {
           setMicLevel(gate.getLevel());
@@ -82,6 +90,7 @@ const SettingsModal: React.FC<SettingsModalProps> = ({ isOpen, onClose, showLast
         loop();
       } catch (e) {
         console.error('[Ayarlar] Mikrofon önizlemesi açılamadı:', e);
+        if (!cancelled) setPreviewError('Mikrofon açılamadı. Tarayıcı izinlerini ve mikrofon bağlantısını kontrol et.');
       }
     })();
 
@@ -91,11 +100,35 @@ const SettingsModal: React.FC<SettingsModalProps> = ({ isOpen, onClose, showLast
       previewRef.current?.gate.destroy();
       previewRef.current?.raw.getTracks().forEach(t => t.stop());
       previewRef.current = null;
+      setPreviewStream(null);
+      setListening(false);
       setMicLevel(0);
     };
     // Esik bilerek bagimlilik degil: kaydirici her oynadiginda mikrofonun
     // yeniden acilmasi gerekmez, cubuk yalnizca giris seviyesini gosterir.
-  }, [isOpen, activeTab, permissionGranted, settings.microphoneId]);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isOpen, activeTab, permissionGranted, settings.microphoneId, settings.noiseSuppression]);
+
+  // Kapi ayarlari degisince onizleme kapisina canli uygula (mikrofon yeniden acilmaz)
+  useEffect(() => {
+    previewRef.current?.gate.setEnabled(settings.noiseGateEnabled);
+    previewRef.current?.gate.setThreshold(settings.noiseGateThreshold);
+  }, [settings.noiseGateEnabled, settings.noiseGateThreshold, previewStream]);
+
+  // Kendini Dinle: acikken onizleme stream'ini secili cikistan cal
+  useEffect(() => {
+    const el = loopbackRef.current;
+    if (!el) return;
+    if (!listening || !previewStream) {
+      el.pause();
+      el.srcObject = null;
+      return;
+    }
+    el.srcObject = previewStream;
+    applySinkId(el, settings.speakerId).finally(() => {
+      el.play().catch(e => console.warn('[Ayarlar] Kendini dinle çalınamadı:', e));
+    });
+  }, [listening, previewStream, settings.speakerId]);
 
   const requestAudioPermission = async () => {
     try {
@@ -258,6 +291,35 @@ const SettingsModal: React.FC<SettingsModalProps> = ({ isOpen, onClose, showLast
                       ))}
                     </select>
                   </div>
+
+                  {/* Mikrofon testi */}
+                  {permissionGranted && (
+                    <div className="p-4 rounded-xl border border-border-main bg-surface-subtle space-y-3">
+                      <div className="flex items-center justify-between gap-3">
+                        <div className="flex flex-col">
+                          <span className="font-semibold text-text-main">Mikrofon Testi</span>
+                          <span className="text-xs text-text-muted mt-1">Konuş, çubuk hareket etmeli. "Kendini Dinle" ile sesin karşı tarafa nasıl gittiğini duy (yankı olmaması için kulaklık tak).</span>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => setListening(l => !l)}
+                          disabled={!previewStream}
+                          className={`shrink-0 flex items-center gap-2 px-3 py-2 rounded-lg text-sm font-semibold transition-colors disabled:opacity-50 ${listening ? 'bg-red-500/90 hover:bg-red-500 text-white' : 'bg-primary-main hover:bg-primary-hover text-white'}`}
+                        >
+                          <Headphones size={15} />
+                          {listening ? 'Durdur' : 'Kendini Dinle'}
+                        </button>
+                      </div>
+                      <div className="h-2 w-full rounded-full bg-bg-base overflow-hidden">
+                        <div
+                          className={`h-full rounded-full transition-[width] duration-75 ${micLevel > 2 ? 'bg-emerald-400' : 'bg-surface-subtle-strong'}`}
+                          style={{ width: `${micLevel}%` }}
+                        />
+                      </div>
+                      {previewError && <p className="text-xs text-red-400">{previewError}</p>}
+                      <audio ref={loopbackRef} className="hidden" />
+                    </div>
+                  )}
                 </div>
 
                 <div className="h-px w-full bg-surface-subtle-strong my-6" />
