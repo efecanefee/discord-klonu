@@ -1408,3 +1408,28 @@ html.simple-mode [id^="room-msg-"],
 html.simple-mode [id^="compact-msg-"],
 html.simple-mode [id^="text-msg-"],
 html.simple-mode [id^="msg-"] { animation: none; }
+
+/* ----- Tifanny DM panelinde: "Yeni Mesaj" butonunun arkasindan bakar ----- */
+.tif-peek {
+  position: absolute;
+  right: 14px;
+  bottom: 100%;
+  width: 54px;
+  height: 46px;
+  overflow: hidden;
+  pointer-events: none;
+  z-index: 1;
+}
+.tif-peek-inner {
+  position: absolute;
+  left: 2px;
+  bottom: 0;
+  transform: translateY(27px);
+  transition: transform 520ms var(--ease-spring);
+  pointer-events: auto;
+}
+.tif-peek--alert .tif-peek-inner { transform: translateY(13px); }
+.tif-peek-inner:hover,
+.group\/dmbar:hover .tif-peek-inner { transform: translateY(3px); }
+html.reduce-motion .tif-peek-inner { transition: none; }
+.tif-peek .tifanny { filter: none !important; }
