@@ -40,6 +40,8 @@ builder.Services.AddResend(options =>
 });
 builder.Services.AddScoped<IEmailService, EmailService>();
 builder.Services.AddScoped<IRoomAuthorizationService, RoomAuthorizationService>();
+builder.Services.AddScoped<IFileStorageService, FileStorageService>();
+builder.Services.AddSingleton<IRoomModerationCache, RoomModerationCache>();
 builder.Services.AddMemoryCache();
 builder.Services.AddSingleton<ILinkPreviewService, LinkPreviewService>();
 builder.Services.AddScoped<IWeeklyStatsService, WeeklyStatsService>();
@@ -556,6 +558,24 @@ using (var scope = app.Services.CreateScope())
             ");
         } catch { }
         try { await db.Database.ExecuteSqlRawAsync(@"CREATE INDEX IF NOT EXISTS ""IX_saved_messages_user_id"" ON saved_messages (user_id, saved_at DESC);"); } catch { }
+
+        // 18. Sunucuya özel emojiler + moderasyon (yavaş mod, yasaklı kelimeler)
+        try {
+            await db.Database.ExecuteSqlRawAsync(@"
+                CREATE TABLE IF NOT EXISTS room_emojis (
+                    id bigserial NOT NULL,
+                    room_id int NOT NULL REFERENCES rooms(id) ON DELETE CASCADE,
+                    name text NOT NULL,
+                    url text NOT NULL,
+                    created_by_user_id text,
+                    created_at bigint NOT NULL DEFAULT 0,
+                    CONSTRAINT ""PK_room_emojis"" PRIMARY KEY (id)
+                );
+            ");
+        } catch { }
+        try { await db.Database.ExecuteSqlRawAsync(@"CREATE UNIQUE INDEX IF NOT EXISTS ""IX_room_emojis_room_id_name"" ON room_emojis (room_id, name);"); } catch { }
+        try { await db.Database.ExecuteSqlRawAsync("ALTER TABLE rooms ADD COLUMN IF NOT EXISTS slow_mode_seconds int NOT NULL DEFAULT 0;"); } catch { }
+        try { await db.Database.ExecuteSqlRawAsync("ALTER TABLE rooms ADD COLUMN IF NOT EXISTS banned_words text NOT NULL DEFAULT '';"); } catch { }
 
     }
     catch (Exception ex)

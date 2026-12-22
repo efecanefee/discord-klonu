@@ -14,6 +14,7 @@ import EditedTag from './EditedTag';
 import LinkPreviews from './LinkPreviews';
 import { useStickToBottom } from '../hooks/useStickToBottom';
 import { renderMarkdown } from '../utils/markdown';
+import { MAX_UPLOAD_BYTES, MAX_UPLOAD_LABEL } from '../utils/uploadLimits';
 import { useChatPrefs, dmMuteKey, blockUser, unblockUser, setDmPinned, loadChatPrefs } from '../utils/chatPrefs';
 import MuteMenuButton from './MuteMenuButton';
 import SaveMessageButton from './SaveMessageButton';
@@ -295,8 +296,8 @@ const DMChatRoom: React.FC<DMChatRoomProps> = ({ currentUser, targetUser, API_BA
   };
 
   const handleFileUpload = async (file: File) => {
-    if (file.size > 10 * 1024 * 1024) {
-      alert('Dosya boyutu 10MB\'ı geçemez.');
+    if (file.size > MAX_UPLOAD_BYTES) {
+      alert(`Dosya boyutu ${MAX_UPLOAD_LABEL}'ı geçemez.`);
       return;
     }
     setIsUploading(true);

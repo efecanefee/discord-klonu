@@ -717,6 +717,27 @@ class SignalRService {
         this.connection?.off('YoutubeQueueUpdated', callback);
     }
 
+    // ===== Sunucu emojileri ve moderasyon =====
+    public onRoomEmojisUpdated(callback: (roomId: number) => void) {
+        this.connection?.on('RoomEmojisUpdated', callback);
+    }
+    public offRoomEmojisUpdated(callback: (roomId: number) => void) {
+        this.connection?.off('RoomEmojisUpdated', callback);
+    }
+    public onRoomModerationUpdated(callback: (roomId: number, slowModeSeconds: number) => void) {
+        this.connection?.on('RoomModerationUpdated', callback);
+    }
+    public offRoomModerationUpdated(callback: (roomId: number, slowModeSeconds: number) => void) {
+        this.connection?.off('RoomModerationUpdated', callback);
+    }
+    // Sunucu mesajı geri çevirdi (yavaş mod): reason='slowmode', retryAfter saniye
+    public onMessageRejected(callback: (messageKey: string, reason: string, retryAfter: number) => void) {
+        this.connection?.on('MessageRejected', callback);
+    }
+    public offMessageRejected(callback: (messageKey: string, reason: string, retryAfter: number) => void) {
+        this.connection?.off('MessageRejected', callback);
+    }
+
     // ===== Ses kanalları =====
     public async joinVoice(voiceKey: string) {
         this.currentVoiceKey = voiceKey;

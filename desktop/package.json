@@ -1,7 +1,7 @@
 {
   "name": "sandalyecimetin-desktop",
   "productName": "SandalyeciMetin",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "SandalyeciMetin masaüstü uygulaması",
   "author": "Efecan Efe",
   "main": "src/main.js",
@@ -61,7 +61,7 @@
         "provider": "github",
         "owner": "efecanefee",
         "repo": "discord-klonu",
-        "releaseType": "release"
+        "releaseType": "draft"
       }
     ],
     "npmRebuild": false

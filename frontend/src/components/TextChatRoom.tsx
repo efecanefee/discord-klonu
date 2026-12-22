@@ -7,7 +7,7 @@ import PingBadge, { SignalBars } from './PingBadge';
 import SpeakingBars from './SpeakingBars';
 import { usePeerPings, useServerPing } from '../hooks/usePing';
 import { useAudioNotifications } from '../hooks/useAudioNotifications';
-import { LogOut, Send, X, Code, Smile, Paperclip, Pencil, FileText, Reply, Users, Hash, Info, Settings, Volume2, Plus, Trash2, Mic, MicOff, PhoneOff, DoorOpen, Link2, Check, Pin, Headphones, HeadphoneOff } from 'lucide-react';
+import { LogOut, Send, X, Code, Smile, Paperclip, Pencil, FileText, Reply, Users, Hash, Info, Settings, Volume2, Plus, Trash2, Mic, MicOff, PhoneOff, DoorOpen, Link2, Check, Pin, Headphones, HeadphoneOff, Clock } from 'lucide-react';
 import PastedImagePreview from './PastedImagePreview';
 import { usePastedImage } from '../hooks/usePastedImage';
 import { motion, AnimatePresence } from 'framer-motion';
@@ -43,6 +43,11 @@ import { getLastRead, setLastRead } from '../utils/lastRead';
 import { useUnreadCounts, formatUnread } from '../hooks/useUnreadCounts';
 import ReactionChips, { type ReactionGroup } from './ReactionChips';
 import { haptic } from '../utils/haptics';
+import { useRoomExtras } from '../hooks/useRoomExtras';
+import { useSlowMode } from '../hooks/useSlowMode';
+import { withCustomEmojis } from '../utils/customEmoji';
+import { formatSlowMode } from '../services/roomExtrasApi';
+import { MAX_UPLOAD_BYTES, MAX_UPLOAD_LABEL } from '../utils/uploadLimits';
 
 export interface TextRoomInfo {
     name: string;
@@ -107,6 +112,18 @@ const TextChatRoom: React.FC<TextChatRoomProps> = ({ username, avatarId = 'defau
     const myRole = usersInRoom.find(u => u.userId === myUserId)?.role;
     const canManageRoom = roleRank(myRole) >= 1;
     const [showRoomSettings, setShowRoomSettings] = useState(false);
+    // Sunucu emojileri + yavaş mod
+    const roomExtras = useRoomExtras(roomDbId);
+    // Sunucu geri çevirdiyse son gönderdiğim (henüz onaylanmamış) mesajı kaldır
+    const slowMode = useSlowMode(roomExtras.effectiveSlowMode, activeChannelKey, () => {
+        setMessages(prev => {
+            for (let i = prev.length - 1; i >= 0; i--) {
+                if (prev[i].username === username && prev[i].type === 'message' && !prev[i].serverId)
+                    return [...prev.slice(0, i), ...prev.slice(i + 1)];
+            }
+            return prev;
+        });
+    });
 
     // Kalıcı üye listesi (Özellik 9 — "Odaya Katılanlar" çevrimiçi/çevrimdışı)
     const [allMembers, setAllMembers] = useState<RoomMemberDto[]>([]);
@@ -355,9 +372,10 @@ const TextChatRoom: React.FC<TextChatRoomProps> = ({ username, avatarId = 'defau
         const handleReceiveMessage = (u: string, senderAvatarId: string, m: string, serverId: number, timestamp: number, replyToId?: number) => {
             if (!isMounted) return;
             if (u === username) {
+                // Kelime filtresi kelimeleri • ile örtebilir (uzunluk aynı kalır)
                 setMessages(prev => prev.map(msg =>
-                    msg.pending && msg.username === username && msg.text === m
-                        ? { ...msg, serverId: serverId || undefined, timestamp, pending: false }
+                    msg.pending && msg.username === username && (msg.text === m || (msg.text.length === m.length && m.includes('•')))
+                        ? { ...msg, text: m, serverId: serverId || undefined, timestamp, pending: false }
                         : msg
                 ));
                 return;
@@ -647,6 +665,8 @@ const TextChatRoom: React.FC<TextChatRoomProps> = ({ username, avatarId = 'defau
     // override: kutudaki metin yerine gönderilecek içerik (ör. seçilen GIF linki)
     const handleSendMessage = (e?: React.FormEvent, override?: string) => {
         e?.preventDefault();
+        if (!(override ?? messageInput).trim() && !pastedImage.file) return;
+        if (!slowMode.tryConsume()) return;
         if (override === undefined) {
             const pasted = pastedImage.take();
             if (pasted) handleFileUpload(pasted);
@@ -683,8 +703,8 @@ const TextChatRoom: React.FC<TextChatRoomProps> = ({ username, avatarId = 'defau
 
     // Dosya yükleme
     const handleFileUpload = useCallback(async (file: File) => {
-        if (file.size > 10 * 1024 * 1024) {
-            alert('Dosya boyutu 10MB\'ı geçemez.');
+        if (file.size > MAX_UPLOAD_BYTES) {
+            alert(`Dosya boyutu ${MAX_UPLOAD_LABEL}'ı geçemez.`);
             return;
         }
         setIsUploading(true);
@@ -732,13 +752,13 @@ const TextChatRoom: React.FC<TextChatRoomProps> = ({ username, avatarId = 'defau
         e.preventDefault();
         setIsDragging(false);
         const files = Array.from(e.dataTransfer.files);
-        if (files.length > 0) handleFileUpload(files[0]);
-    }, [handleFileUpload]);
+        if (files.length > 0 && slowMode.tryConsume()) handleFileUpload(files[0]);
+    }, [handleFileUpload, slowMode]);
     const handleFileInputChange = useCallback((e: React.ChangeEvent<HTMLInputElement>) => {
         const file = e.target.files?.[0];
-        if (file) handleFileUpload(file);
+        if (file && slowMode.tryConsume()) handleFileUpload(file);
         e.target.value = '';
-    }, [handleFileUpload]);
+    }, [handleFileUpload, slowMode]);
 
     // Mesaj düzenleme
     const handleStartEdit = useCallback((msg: Message) => {
@@ -876,6 +896,9 @@ const TextChatRoom: React.FC<TextChatRoomProps> = ({ username, avatarId = 'defau
         return textParts.length > 0 ? textParts : plainText;
     };
 
+    // Bağlantı/mention renderer'ı + sunucu emojileri (:ad:)
+    const emojiLeaf = withCustomEmojis(renderTextWithLinks, roomExtras.emojiMap);
+
     // Kod bloğu renderer — `kod` veya ```kod``` formatını parse eder
     const renderMessageText = (text: string) => {
         const multiCodeRegex = /```([\s\S]*?)```/g;
@@ -899,7 +922,7 @@ const TextChatRoom: React.FC<TextChatRoomProps> = ({ username, avatarId = 'defau
 
         segments.forEach((seg, i) => {
             if (seg.start > lastIndex) {
-                parts.push(<React.Fragment key={`text${i}`}>{renderMarkdown(text.slice(lastIndex, seg.start), `txt_${i}`, renderTextWithLinks)}</React.Fragment>);
+                parts.push(<React.Fragment key={`text${i}`}>{renderMarkdown(text.slice(lastIndex, seg.start), `txt_${i}`, emojiLeaf)}</React.Fragment>);
             }
             if (seg.inline) {
                 parts.push(
@@ -931,7 +954,7 @@ const TextChatRoom: React.FC<TextChatRoomProps> = ({ username, avatarId = 'defau
         });
 
         if (lastIndex < text.length) {
-            parts.push(<React.Fragment key="last">{renderMarkdown(text.slice(lastIndex), 'last', renderTextWithLinks)}</React.Fragment>);
+            parts.push(<React.Fragment key="last">{renderMarkdown(text.slice(lastIndex), 'last', emojiLeaf)}</React.Fragment>);
         }
         return parts.length > 0 ? parts : text;
     };
@@ -950,7 +973,7 @@ const TextChatRoom: React.FC<TextChatRoomProps> = ({ username, avatarId = 'defau
                             <FileText size={40} className="text-primary-main animate-bounce" />
                         </div>
                         <h2 className="text-3xl font-bold">Dosyaları Buraya Bırak</h2>
-                        <p className="text-white/70">10MB'a kadar resim veya belge yükleyebilirsin</p>
+                        <p className="text-white/70">{MAX_UPLOAD_LABEL}'a kadar resim veya belge yükleyebilirsin</p>
                     </div>
                 </div>
             )}
@@ -1014,8 +1037,8 @@ const TextChatRoom: React.FC<TextChatRoomProps> = ({ username, avatarId = 'defau
                             </button>
                         )}
 
-                        {/* Oda ayarları — sadece kurucu */}
-                        {myRole === 'owner' && (
+                        {/* Oda ayarları — kurucu ve moderatörler (açıklama yalnızca kurucuda) */}
+                        {roomDbId > 0 && canManageRoom && (
                             <button onClick={() => setShowRoomSettings(true)} title="Oda ayarları"
                                 className="flex items-center justify-center p-2.5 rounded-xl border bg-bg-base border-border-main text-text-muted hover:text-primary-main hover:border-primary-main/40 transition-colors cursor-pointer">
                                 <Settings size={18} />
@@ -1044,6 +1067,8 @@ const TextChatRoom: React.FC<TextChatRoomProps> = ({ username, avatarId = 'defau
                             roomDbId={roomDbId}
                             roomName={roomInfo?.name || roomId}
                             initialDescription={roomInfo?.description}
+                            isOwner={myRole === 'owner'}
+                            onEmojisChanged={roomExtras.reloadEmojis}
                             onClose={() => setShowRoomSettings(false)}
                         />
                     )}
@@ -1422,6 +1447,13 @@ const TextChatRoom: React.FC<TextChatRoomProps> = ({ username, avatarId = 'defau
                         </div>
                     )}
                     <PastedImagePreview file={pastedImage.file} previewUrl={pastedImage.previewUrl} onCancel={pastedImage.clear} />
+                    {roomExtras.slowModeSeconds > 0 && (
+                        <div className="flex items-center gap-1.5 px-2 pb-1.5 text-[11px] text-text-muted">
+                            <Clock size={12} />
+                            Yavaş mod açık: {formatSlowMode(roomExtras.slowModeSeconds)}
+                            {roomExtras.canManage ? ' (yöneticiler muaf)' : slowMode.secondsLeft > 0 ? ` · ${slowMode.secondsLeft} sn` : ''}
+                        </div>
+                    )}
                     <form onSubmit={handleSendMessage}
                         className="flex flex-row items-center p-2.5 bg-bg-surface border border-border-main rounded-2xl shadow-card focus-within:border-primary-main transition-all duration-200 relative z-20">
 
@@ -1440,17 +1472,17 @@ const TextChatRoom: React.FC<TextChatRoomProps> = ({ username, avatarId = 'defau
                         <input type="text" ref={messageInputElRef} value={messageInput} onChange={handleInputChange}
                             onKeyDown={handleInputKeyDown} onPaste={pastedImage.onPaste}
                             onBlur={() => setMentionQuery(null)}
-                            placeholder={isUploading ? "Dosya yükleniyor..." : "Sohbete mesajını yaz..."} disabled={isUploading}
+                            placeholder={isUploading ? "Dosya yükleniyor..." : slowMode.secondsLeft > 0 ? `Yavaş mod: ${slowMode.secondsLeft} sn bekle` : "Sohbete mesajını yaz..."} disabled={isUploading}
                             className="w-full bg-transparent px-3 py-3.5 placeholder:text-text-muted text-text-main focus:outline-none text-[15px] flex-1" autoFocus />
 
-                        <button type="submit" disabled={(!messageInput.trim() && !pastedImage.file) || isUploading}
+                        <button type="submit" disabled={(!messageInput.trim() && !pastedImage.file) || isUploading || slowMode.secondsLeft > 0}
                             className="flex items-center justify-center px-4 sm:px-6 py-4 mr-1 rounded-xl bg-[linear-gradient(135deg,var(--color-primary-main),var(--accent-fill-end))] text-white font-semibold disabled:opacity-50 transition-all hover:-translate-y-[2px] hover:brightness-110 active:scale-[0.97] shadow-sm cursor-pointer min-w-[44px] min-h-[44px]">
                             <Send size={18} className="mr-0 sm:mr-2" />
                             <span className="hidden sm:inline">Gönder</span>
                         </button>
                     </form>
                     <div className="absolute bottom-full mb-2 left-0 z-50">
-                        <EmojiPicker isOpen={showEmojiPicker} onClose={() => setShowEmojiPicker(false)} onEmojiSelect={handleEmojiSelect} />
+                        <EmojiPicker isOpen={showEmojiPicker} onClose={() => setShowEmojiPicker(false)} onEmojiSelect={handleEmojiSelect} customEmojis={roomExtras.emojis} />
                         <GifPicker isOpen={showGifPicker} onClose={() => setShowGifPicker(false)} onSelect={g => handleSendMessage(undefined, g.url)} />
                     </div>
                     {mentionQuery !== null && (

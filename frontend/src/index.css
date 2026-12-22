@@ -1222,7 +1222,7 @@ html.reduce-motion .badge-shine { display: none; }
   transition: opacity 150ms ease;
 }
 
-/* =====================================================================
+/* ==============================================================
    SM3.0 — yeni tasarim teknolojileri
    Hepsi "varsa calisir, yoksa sessizce atlanir": destegi olmayan
    tarayicida arayuz SM2.0'daki gibi gorunur.
@@ -1395,3 +1395,16 @@ html.reduce-motion .speaking-aura-glow { animation: none; }
 [id^="compact-msg-"]:is(:hover, :focus-within),
 [id^="text-msg-"]:is(:hover, :focus-within),
 [id^="msg-"]:is(:hover, :focus-within) { z-index: 30; }
+=======
+/* Sade mod: arka plandaki lav lambası ve ışık küreleri gizlenir, zemin düz kalır */
+html.simple-mode .app-background .lava,
+html.simple-mode .app-background .orbs,
+html.simple-mode .app-background::after { display: none; }
+html.simple-mode .app-background .shader-bg { display: none; }
+/* Sade modda SM3.0 susleri de sakinlesir */
+html.simple-mode .holo-shine { display: none; }
+html.simple-mode .holo-card { transform: none !important; }
+html.simple-mode [id^="room-msg-"],
+html.simple-mode [id^="compact-msg-"],
+html.simple-mode [id^="text-msg-"],
+html.simple-mode [id^="msg-"] { animation: none; }

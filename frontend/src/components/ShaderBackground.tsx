@@ -159,6 +159,7 @@ const ShaderBackground = memo(function ShaderBackground({ fallback }: { fallback
 
     const reduced = () =>
       document.documentElement.classList.contains('reduce-motion') ||
+      document.documentElement.classList.contains('simple-mode') ||
       !!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
 
     let raf = 0;

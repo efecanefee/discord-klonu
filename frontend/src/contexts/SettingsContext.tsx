@@ -48,6 +48,8 @@ export interface Settings {
   noiseGateEnabled: boolean;   // Gürültü kapısı — eşik altındaki sesi tamamen keser
   noiseGateThreshold: number;  // 0-100
   soundboardVolume: number;    // 0-1, ana ses seviyesiyle carpilir
+  entrySoundUrl: string;       // Giriş sesi (soundboard'dan); boş = kapalı
+  entrySoundName: string;
   
   // Bildirimler
   notificationSoundEnabled: boolean;
@@ -61,6 +63,8 @@ export interface Settings {
   customAccent: string;  // #rrggbb — accent 'custom' iken paletin kaynagi
   reducedMotion: boolean;
   glassEffect: boolean;  // Panellerdeki backdrop-blur. Pahalı — zayıf cihazlarda kapatılabilir.
+  // Sade mod: Notlar akışı, rozetler, süs animasyonları gibi ekstraları gizler
+  simpleMode: boolean;
 }
 
 const defaultSettings: Settings = {
@@ -74,6 +78,8 @@ const defaultSettings: Settings = {
   noiseGateThreshold: 15,
   // Yuklenen sesler genelde yuksek kayitli; yarim seviye makul bir baslangic.
   soundboardVolume: 0.5,
+  entrySoundUrl: '',
+  entrySoundName: '',
   
   notificationSoundEnabled: true,
   notificationTone: 'default',
@@ -88,6 +94,7 @@ const defaultSettings: Settings = {
   // MotionRoot ve CSS media query'leri uzerinden yine dikkate alinir.
   reducedMotion: false,
   glassEffect: true,   // Varsayılan açık — mevcut görünüm korunsun.
+  simpleMode: false,
 };
 
 interface SettingsContextType {
@@ -153,8 +160,9 @@ export const SettingsProvider: React.FC<{ children: React.ReactNode }> = ({ chil
   // Saf CSS efektlerini <html> sinifi uzerinden kontrol et — React'in
   // reducedMotion kontrolleri stylesheet'teki animasyonlara ulasamiyor.
   useEffect(() => {
-    document.documentElement.classList.toggle('reduce-motion', settings.reducedMotion);
-  }, [settings.reducedMotion]);
+    // Sade mod süs animasyonlarını da kapatır
+    document.documentElement.classList.toggle('reduce-motion', settings.reducedMotion || settings.simpleMode);
+  }, [settings.reducedMotion, settings.simpleMode]);
 
   // Cam efekti bilerek reducedMotion'dan ayri: reducedMotion varsayilan acik
   // oldugu icin ona baglamak cam gorunumunu herkeste varsayilan olarak
@@ -162,6 +170,11 @@ export const SettingsProvider: React.FC<{ children: React.ReactNode }> = ({ chil
   useEffect(() => {
     document.documentElement.classList.toggle('no-glass', !settings.glassEffect);
   }, [settings.glassEffect]);
+
+  // Sade mod: CSS tarafındaki süsler de <html> sınıfıyla kapatılır
+  useEffect(() => {
+    document.documentElement.classList.toggle('simple-mode', settings.simpleMode);
+  }, [settings.simpleMode]);
 
   // Kimlik sabit kalmali: tuketiciler bunu useCallback/useEffect bagimliligi
   // olarak kullaniyor, her render'da degisirse gereksiz yeniden calisir.

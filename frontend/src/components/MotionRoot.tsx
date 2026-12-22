@@ -12,7 +12,7 @@ import { spring } from '../utils/motion';
 export default function MotionRoot({ children }: { children: ReactNode }) {
   const { settings } = useSettings();
   return (
-    <MotionConfig reducedMotion={settings.reducedMotion ? 'always' : 'user'} transition={spring.smooth}>
+    <MotionConfig reducedMotion={settings.reducedMotion || settings.simpleMode ? 'always' : 'user'} transition={spring.smooth}>
       {children}
     </MotionConfig>
   );

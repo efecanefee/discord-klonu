@@ -2,7 +2,8 @@
 # - Her dalda desktop/ değişince: kurulum dosyası "Artifacts" olarak indirilebilir.
 # - main'de: desktop/package.json'daki sürüm için GitHub Release açılır
 #   (kurulu uygulamalar bu sürümü kendiliğinden indirip günceller).
-#   Yeni sürüm için desktop/package.json'daki "version" artırılır.
+#   Yeni sürüm için desktop/package.json'daki "version" artırılır; sürüm aynıysa
+#   yalnızca derlenir.
 name: Masaüstü uygulaması
 
 on:
@@ -32,11 +33,34 @@ jobs:
       - name: Derle
         if: github.ref != 'refs/heads/main'
         run: npx electron-builder --win --publish never
-      - name: Derle ve yayınla
+      # Sürüm zaten yayınlandıysa yalnızca derle. Değilse önce taslak sürüm açılır:
+      # electron-builder dosyaları aynı anda yüklerken iki ayrı sürüm açmaya çalışmasın.
+      - name: Sürümü hazırla
+        id: rel
         if: github.ref == 'refs/heads/main'
-        run: npx electron-builder --win --publish always
+        shell: bash
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          TAG="v$(node -p "require('./package.json').version")"
+          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+          if gh release view "$TAG" --json isDraft -q .isDraft 2>/dev/null | grep -q false; then
+            echo "publish=false" >> "$GITHUB_OUTPUT"
+          else
+            gh release view "$TAG" >/dev/null 2>&1 || gh release create "$TAG" --draft --target "$GITHUB_SHA" --title "$TAG"
+            echo "publish=true" >> "$GITHUB_OUTPUT"
+          fi
+      - name: Derle (sürüm zaten yayında)
+        if: github.ref == 'refs/heads/main' && steps.rel.outputs.publish == 'false'
+        run: npx electron-builder --win --publish never
+      - name: Derle ve yayınla
+        if: github.ref == 'refs/heads/main' && steps.rel.outputs.publish == 'true'
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          npx electron-builder --win --publish always
+          gh release edit "${{ steps.rel.outputs.tag }}" --draft=false --latest
       - uses: actions/upload-artifact@v4
         with:
           name: windows-kurulum

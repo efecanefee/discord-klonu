@@ -655,6 +655,24 @@ const SettingsModal: React.FC<SettingsModalProps> = ({ isOpen, onClose, showLast
 
                 <label className="flex items-center justify-between p-4 rounded-xl border border-border-main bg-surface-subtle hover:bg-surface-subtle-strong transition-colors cursor-pointer group">
                   <div className="flex flex-col">
+                    <span className="font-semibold text-text-main group-hover:text-primary-main transition-colors">Sade Mod</span>
+                    <span className="text-xs text-text-muted mt-1">Notlar akışını, son aktiviteleri, haftalık rozetleri, arka plan süslerini ve animasyonları tek seferde gizler. Sohbet, ses ve odalar aynen kalır.</span>
+                  </div>
+                  <div className="relative">
+                    <input
+                      type="checkbox"
+                      className="sr-only"
+                      checked={settings.simpleMode}
+                      onChange={(e) => updateSettings({ simpleMode: e.target.checked })}
+                    />
+                    <div className={`w-10 h-6 rounded-full transition-colors ${settings.simpleMode ? 'bg-primary-main' : 'bg-gray-600'}`}>
+                      <div className={`absolute top-1 left-1 w-4 h-4 rounded-full bg-white transition-transform ${settings.simpleMode ? 'translate-x-4' : ''}`} />
+                    </div>
+                  </div>
+                </label>
+
+                <label className="flex items-center justify-between p-4 rounded-xl border border-border-main bg-surface-subtle hover:bg-surface-subtle-strong transition-colors cursor-pointer group">
+                  <div className="flex flex-col">
                     <span className="font-semibold text-text-main group-hover:text-primary-main transition-colors">Animasyonları Azalt (Reduced Motion)</span>
                     <span className="text-xs text-text-muted mt-1">Uygulama içindeki menü kaymaları, buton efektleri ve arka plan ışıklarını kapatarak performansı artırır.</span>
                   </div>

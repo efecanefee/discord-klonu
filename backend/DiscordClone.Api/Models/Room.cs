@@ -12,6 +12,21 @@ namespace DiscordClone.Api.Models
         public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
         public bool IsPrivate { get; set; } = false;
         public string? RoomCode { get; set; }
+        // Yavaş mod: aynı kanala iki mesaj arasında beklenecek saniye (0 = kapalı)
+        public int SlowModeSeconds { get; set; } = 0;
+        // Yasaklı kelimeler, satır başına bir tane
+        public string BannedWords { get; set; } = string.Empty;
+    }
+
+    // Sunucuya özel emoji. Mesajda :ad: yazınca resim olarak görünür.
+    public class RoomEmoji
+    {
+        public long Id { get; set; }
+        public int RoomId { get; set; }
+        public string Name { get; set; } = string.Empty;
+        public string Url { get; set; } = string.Empty;
+        public string? CreatedByUserId { get; set; }
+        public long CreatedAt { get; set; } = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
     }
 
     public class CreateRoomDto
