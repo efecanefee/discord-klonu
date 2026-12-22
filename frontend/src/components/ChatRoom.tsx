@@ -2,11 +2,12 @@ import React, { useState, useEffect, useRef, useCallback, useMemo } from 'react'
 import signalrService from '../services/signalrService';
 import { usePinnedMessages } from '../hooks/usePinnedMessages';
 import PinnedMessagesButton from './PinnedMessagesButton';
+import MessageSearchButton, { type MessageSearchFilters } from './MessageSearchButton';
 import PingBadge, { SignalBars } from './PingBadge';
 import SpeakingBars from './SpeakingBars';
 import { usePeerPings, useServerPing } from '../hooks/usePing';
 import { useAudioNotifications } from '../hooks/useAudioNotifications';
-import { Settings, LogOut, Send, Volume2, Mic, MicOff, VolumeX, Volume1, Camera, CameraOff, Monitor, MonitorOff, Search, X, Code, Smile, Paperclip, Pencil, FileText, Reply, Users, Music2, Youtube, ListPlus, Maximize2, Minimize2, PictureInPicture2, Pin, Headphones, HeadphoneOff } from 'lucide-react';
+import { Settings, LogOut, Send, Volume2, Mic, MicOff, VolumeX, Volume1, Camera, CameraOff, Monitor, MonitorOff, X, Code, Smile, Paperclip, Pencil, FileText, Reply, Users, Music2, Youtube, ListPlus, Maximize2, Minimize2, PictureInPicture2, Pin, Headphones, HeadphoneOff } from 'lucide-react';
 import PastedImagePreview from './PastedImagePreview';
 import { usePastedImage } from '../hooks/usePastedImage';
 import { useWebRTC } from '../hooks/useWebRTC';
@@ -263,8 +264,6 @@ const ChatRoom: React.FC<ChatRoomProps> = ({ username, avatarId = 'default', roo
     const [myStatus, setMyStatus] = useState<UserStatus>('online');
     const [showStatusMenu, setShowStatusMenu] = useState(false);
     const { settings, updateSettings } = useSettings();
-    const [searchQuery, setSearchQuery] = useState('');
-    const [showSearch, setShowSearch] = useState(false);
     // Mobilde üye listesi masaüstündeki gibi yan panelde değil, kayan çekmecede açılır.
     const [showMobileMembers, setShowMobileMembers] = useState(false);
     const [typingUsers, setTypingUsers] = useState<Set<string>>(new Set());
@@ -1023,13 +1022,8 @@ const ChatRoom: React.FC<ChatRoomProps> = ({ username, avatarId = 'default', roo
     });
 
 
-    // Mesaj filtresi (search)
-    const filteredMessages = searchQuery.trim()
-        ? messages.filter(m => m.type === 'message' && m.text.toLowerCase().includes(searchQuery.toLowerCase()))
-        : messages;
-
     // Pagination — sadece son N mesajı göster
-    const visibleMessages = filteredMessages.slice(-displayCount);
+    const visibleMessages = messages.slice(-displayCount);
 
     // Sohbet en son mesajdan açılır ve alttayken altta kalır; üste yaklaşınca eski mesajlar
     // yüklenir. Medya moduna girip çıkınca sohbet paneli farklı ağaçta yeniden mount olur,
@@ -1038,7 +1032,7 @@ const ChatRoom: React.FC<ChatRoomProps> = ({ username, avatarId = 'default', roo
     const lastVisible = visibleMessages[visibleMessages.length - 1];
     const { onScroll: handleChatScroll, scrollToBottom } = useStickToBottom(chatScrollRef, {
         contentKey: `${visibleMessages.length}:${lastVisible?.id}:${lastVisible?.pending}:${displayCount}:${typingUsers.size}`,
-        resetKey: `${roomId}:${isMediaActive}:${searchQuery.trim() !== ''}`,
+        resetKey: `${roomId}:${isMediaActive}`,
         onReachTop: loadOlderMessages,
     });
 
@@ -1054,16 +1048,35 @@ const ChatRoom: React.FC<ChatRoomProps> = ({ username, avatarId = 'default', roo
     // Mesaj sabitleme — sistem odalarında (rol yok) herkes, topluluk odalarında kurucu/moderatör
     const { pins, pinnedIds, togglePin } = usePinnedMessages(roomId);
     const canPin = canManageRoom || !myRole;
-    const jumpToMessage = (serverId: number) => {
-        const target = messages.find(m => m.serverId === serverId);
-        if (!target) return;
-        const el = document.getElementById(`room-msg-${target.id}`) || document.getElementById(`compact-msg-${target.id}`);
-        if (!el) return;
-        el.scrollIntoView({ behavior: 'smooth', block: 'center' });
-        el.classList.remove('msg-flash');
-        void el.offsetWidth; // animasyonu yeniden başlat
-        el.classList.add('msg-flash');
+    // Mesaja kaydır. Yüklü ama sayfalama yüzünden görünmeyen mesajda önce görünür alanı genişletir.
+    // Mesaj sohbette hiç yüklü değilse (eski mesaj) false döner.
+    const jumpToMessage = (serverId: number): boolean => {
+        const idx = messages.findIndex(m => m.serverId === serverId);
+        if (idx === -1) return false;
+        const target = messages[idx];
+        const needed = messages.length - idx;
+        const flash = () => {
+            const el = document.getElementById(`room-msg-${target.id}`) || document.getElementById(`compact-msg-${target.id}`);
+            if (!el) return;
+            el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+            el.classList.remove('msg-flash');
+            void el.offsetWidth; // animasyonu yeniden başlat
+            el.classList.add('msg-flash');
+        };
+        if (needed > displayCount) { setDisplayCount(needed + 5); setTimeout(flash, 80); }
+        else flash();
+        return true;
     };
+    // Arama: veritabanında, odadaki tüm (7 günlük) mesajlarda
+    const searchRoomMessages = useCallback((f: MessageSearchFilters) =>
+        signalrService.searchMessages(roomId, { query: f.query || undefined, from: f.from || undefined, after: f.after, before: f.before, has: f.has || undefined }),
+    [roomId]);
+    const searchPeople = useMemo(() => {
+        const names = new Set<string>();
+        usersInRoom.forEach(u => names.add(u.username));
+        messages.forEach(m => { if (m.type === 'message' && m.username) names.add(m.username); });
+        return Array.from(names).sort((a, b) => a.localeCompare(b, 'tr')).map(n => ({ value: n, label: n === username ? `${n} (sen)` : n }));
+    }, [usersInRoom, messages, username]);
     const pinButton = (msg: Message, size: number) => canPin && msg.serverId && !msg.pending ? (
         <button onClick={() => togglePin(msg.serverId!)} className={`w-6 h-6 rounded-full border flex items-center justify-center cursor-pointer ${pinnedIds.has(msg.serverId) ? 'bg-primary-main border-primary-main' : 'bg-bg-surface border-border-main hover:bg-border-main'}`} title={pinnedIds.has(msg.serverId) ? 'Sabitlemeyi kaldır' : 'Sabitle'}>
             <Pin size={size} className={pinnedIds.has(msg.serverId) ? 'text-white' : 'text-text-main'} />
@@ -1607,17 +1620,12 @@ const ChatRoom: React.FC<ChatRoomProps> = ({ username, avatarId = 'default', roo
                                     <SavedMessagesButton className="relative text-text-muted hover:text-text-main transition-colors cursor-pointer [&>svg]:w-[13px] [&>svg]:h-[13px]" />
                                     <PinnedMessagesButton pins={pins} canPin={canPin} myUsername={username} onUnpin={togglePin} onJump={jumpToMessage}
                                         className="relative text-text-muted hover:text-text-main transition-colors cursor-pointer [&>svg]:w-[13px] [&>svg]:h-[13px]" />
-                                    <button onClick={() => setShowSearch(p => !p)} className="text-text-muted hover:text-text-main transition-colors cursor-pointer"><Search size={13} /></button>
+                                    <MessageSearchButton search={searchRoomMessages} people={searchPeople} myUsername={username} onJump={jumpToMessage} resetKey={roomId} iconSize={13}
+                                        className="relative text-text-muted hover:text-text-main transition-colors cursor-pointer" />
                                 </div>
                             </div>
-                            {showSearch && (
-                                <div className="px-3 pt-2">
-                                    <input value={searchQuery} onChange={e => setSearchQuery(e.target.value)} placeholder="Mesajlarda ara..."
-                                        className="w-full bg-bg-surface border border-border-main rounded-xl px-3 py-1.5 text-xs text-text-main placeholder:text-text-muted focus:outline-none focus:border-primary-main" />
-                                </div>
-                            )}
                             <div ref={chatScrollRef} onScroll={handleChatScroll} className="relative flex-1 overflow-y-auto p-3 custom-scrollbar">
-                                {visibleMessages.length === 0 && !searchQuery && (
+                                {visibleMessages.length === 0 && (
                                     <div className="absolute inset-0 flex items-center justify-center flex-col gap-3 pointer-events-none">
                                         <Send size={24} className="text-text-muted" />
                                         <span className="text-text-muted font-medium text-xs">İlk mesajı sen gönder...</span>
@@ -1753,26 +1761,17 @@ const ChatRoom: React.FC<ChatRoomProps> = ({ username, avatarId = 'default', roo
                                 {/* Arama */}
                                 <div className="flex items-center gap-1.5 h-12 shrink-0 pl-5 pr-3 border-b border-border-main">
                                     <span className="text-[13px] font-semibold text-text-muted mr-auto">Sohbet</span>
-                                    <AnimatePresence>
-                                        {showSearch && (
-                                            <motion.input initial={{ width: 0, opacity: 0 }} animate={{ width: 200, opacity: 1 }} exit={{ width: 0, opacity: 0 }}
-                                                value={searchQuery} onChange={e => setSearchQuery(e.target.value)} placeholder="Mesajlarda ara..."
-                                                className="bg-bg-surface border border-border-main rounded-xl px-3 py-1.5 text-sm text-text-main placeholder:text-text-muted focus:outline-none focus:border-primary-main" autoFocus />
-                                        )}
-                                    </AnimatePresence>
                                     <MuteMenuButton muteKey={roomMuteKey(roomId)} targetLabel="Odayı" mentionsStillNotify
                                         className="relative p-1.5 rounded-lg text-text-muted hover:text-text-main transition-colors cursor-pointer [&>svg]:w-4 [&>svg]:h-4" />
                                     <SavedMessagesButton className="relative p-1.5 rounded-lg text-text-muted hover:text-text-main transition-colors cursor-pointer [&>svg]:w-4 [&>svg]:h-4" />
                                     <PinnedMessagesButton pins={pins} canPin={canPin} myUsername={username} onUnpin={togglePin} onJump={jumpToMessage}
                                         className="relative p-1.5 rounded-lg text-text-muted hover:text-text-main transition-colors cursor-pointer [&>svg]:w-4 [&>svg]:h-4" />
-                                    <button onClick={() => { setShowSearch(p => !p); setSearchQuery(''); }}
-                                        className="p-1.5 rounded-lg text-text-muted hover:text-text-main transition-colors cursor-pointer">
-                                        {showSearch ? <X size={16} /> : <Search size={16} />}
-                                    </button>
+                                    <MessageSearchButton search={searchRoomMessages} people={searchPeople} myUsername={username} onJump={jumpToMessage} resetKey={roomId} iconSize={16}
+                                        className="relative p-1.5 rounded-lg text-text-muted hover:text-text-main transition-colors cursor-pointer" />
                                 </div>
 
                                 <div ref={chatScrollRef} onScroll={handleChatScroll} className="relative flex-1 min-h-0 overflow-y-auto px-5 py-4 sm:px-6 custom-scrollbar">
-                                    {visibleMessages.length === 0 && !searchQuery && (
+                                    {visibleMessages.length === 0 && (
                                         <div className="absolute inset-0 flex items-center justify-center flex-col gap-4 pointer-events-none">
                                             <div className="p-4 bg-bg-surface rounded-2xl border border-border-main shadow-sm"><Send size={32} className="text-text-muted" /></div>
                                             <span className="text-text-muted font-medium text-sm">İlk mesajı sen gönder...</span>
