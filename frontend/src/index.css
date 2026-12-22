@@ -1255,13 +1255,21 @@ html[data-vt="theme"]::view-transition-new(root) {
   mix-blend-mode: normal;
 }
 html[data-vt="theme"]::view-transition-new(root) { z-index: 2; }
-/* Oda karti -> oda ekrani */
+/* Oda karti -> oda ekrani. Uc sakin adim, ust uste binmeden:
+   1) lobi soner (0-280ms)  2) kart sade bir panel olarak ekrani doldurur
+   (0-620ms)  3) oda ekrani en son belirir (520-900ms). Kartin ve odanin
+   anlik goruntuleri buyurken birbirine karismasin diye gizlenir; buyuyen
+   sey yalnizca temanin renginde duz bir yuzey. */
 ::view-transition-group(room-morph) {
-  animation-duration: 560ms;
-  animation-timing-function: cubic-bezier(0.16, 1, 0.3, 1);
+  animation-duration: 620ms;
+  animation-timing-function: cubic-bezier(0.65, 0, 0.35, 1);
   border-radius: 1rem;
   overflow: clip;
+  background: var(--bg-base);
+  box-shadow: 0 0 0 1px rgba(var(--accent-rgb), 0.35), 0 20px 60px -10px rgba(var(--accent-rgb), 0.35);
 }
+::view-transition-old(room-morph) { animation: vt-fade-out-plain 160ms ease both; }
+::view-transition-new(room-morph) { animation: vt-fade-in 300ms 600ms ease both; }
 ::view-transition-old(room-morph),
 ::view-transition-new(room-morph) {
   width: 100%;
@@ -1269,9 +1277,10 @@ html[data-vt="theme"]::view-transition-new(root) { z-index: 2; }
   object-fit: cover;
   object-position: top left;
 }
-html[data-vt="room"]::view-transition-old(root) { animation: vt-fade-out 300ms ease both; }
-html[data-vt="room"]::view-transition-new(root) { animation: vt-fade-in 420ms 120ms ease both; }
-@keyframes vt-fade-out { to { opacity: 0; transform: scale(0.98); } }
+html[data-vt="room"]::view-transition-old(root) { animation: vt-fade-out 280ms ease both; }
+html[data-vt="room"]::view-transition-new(root) { animation: vt-fade-in 380ms 520ms ease both; }
+@keyframes vt-fade-out { to { opacity: 0; transform: scale(0.97); } }
+@keyframes vt-fade-out-plain { to { opacity: 0; } }
 @keyframes vt-fade-in { from { opacity: 0; } }
 
 /* ----- Tifanny ----- */
