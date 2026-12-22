@@ -4,6 +4,7 @@ import { modalMotion, overlayMotion } from '../utils/motion';
 import { X, Mic, Headphones, Bell, Monitor, CheckCircle2, Info } from 'lucide-react';
 import WebPushToggle from './WebPushToggle';
 import { useSettings, THEMES, ACCENTS } from '../contexts/SettingsContext';
+import { themeRipple } from '../utils/viewTransition';
 import { createNoiseGate, type NoiseGate } from '../utils/noiseGate';
 import KeybindInput from './KeybindInput';
 import { isDesktopApp, canOfferDesktopDownload, DESKTOP_DOWNLOAD_URL } from '../utils/desktop';
@@ -570,7 +571,7 @@ const SettingsModal: React.FC<SettingsModalProps> = ({ isOpen, onClose, showLast
                       return (
                         <button
                           key={a.id}
-                          onClick={() => updateSettings({ accent: a.id })}
+                          onClick={(e) => { if (!active) themeRipple(() => updateSettings({ accent: a.id }), e.clientX, e.clientY); }}
                           aria-pressed={active}
                           className={`group/theme relative rounded-xl overflow-hidden text-left transition-all cursor-pointer border-2 ${active ? 'border-primary-main shadow-[0_0_0_3px_rgba(var(--accent-rgb),0.25)]' : 'border-transparent hover:-translate-y-0.5'}`}
                           style={{ background: a.bg }}
@@ -592,6 +593,41 @@ const SettingsModal: React.FC<SettingsModalProps> = ({ isOpen, onClose, showLast
                         </button>
                       );
                     })}
+                    {/* SM3.0: Kendi rengin — tek renkten butun palet (utils/customTheme.ts) */}
+                    {(() => {
+                      const active = settings.accent === 'custom';
+                      return (
+                        <div
+                          className={`group/theme relative rounded-xl overflow-hidden text-left transition-all border-2 ${active ? 'border-primary-main shadow-[0_0_0_3px_rgba(var(--accent-rgb),0.25)]' : 'border-transparent hover:-translate-y-0.5'}`}
+                          style={{ background: '#101018' }}
+                        >
+                          <button
+                            type="button"
+                            onClick={(e) => { if (!active) themeRipple(() => updateSettings({ accent: 'custom' }), e.clientX, e.clientY); }}
+                            aria-pressed={active}
+                            className="block w-full text-left cursor-pointer"
+                          >
+                            <div className="relative h-14 p-2 flex items-center justify-center"
+                              style={{ background: `conic-gradient(from 180deg at 50% 120%, #f43f5e, #f59e0b, #10b981, #06b6d4, #6366f1, #d946ef, #f43f5e)` }}>
+                              <span className="w-8 h-8 rounded-full border-2 border-white/80 shadow-lg" style={{ background: settings.customAccent }} />
+                            </div>
+                          </button>
+                          <div className="px-2.5 py-2 flex items-center justify-between gap-2 bg-[#181824]">
+                            <span className="text-[12px] leading-tight font-semibold text-white/90">Kendi rengin</span>
+                            <label className="relative shrink-0 cursor-pointer" title="Renk seç">
+                              <span className="block w-5 h-5 rounded-full border border-white/40" style={{ background: settings.customAccent }} />
+                              <input
+                                type="color"
+                                value={settings.customAccent}
+                                onChange={(e) => updateSettings({ customAccent: e.target.value, accent: 'custom' })}
+                                className="absolute inset-0 opacity-0 cursor-pointer"
+                                aria-label="Kendi rengini seç"
+                              />
+                            </label>
+                          </div>
+                        </div>
+                      );
+                    })()}
                   </div>
                 </div>
 

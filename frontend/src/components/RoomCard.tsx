@@ -73,6 +73,7 @@ const RoomCard = memo(function RoomCard({ room, isOwner, showMeta = false, apiBa
   return (
     <button
       onClick={() => onJoin(room)}
+      data-room-card={room.id}
       onMouseEnter={handleEnter}
       onMouseLeave={handleLeave}
       className="room-card group w-full flex items-center justify-between p-4 rounded-2xl cursor-pointer text-left relative"

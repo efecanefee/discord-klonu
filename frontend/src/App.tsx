@@ -32,6 +32,9 @@ import NotesFeed from './components/NotesFeed';
 import VoiceConnectedPill from './components/VoiceConnectedPill';
 import MobileBottomNav from './components/MobileBottomNav';
 import FloatingOrbs from './components/FloatingOrbs';
+import ShaderBackground from './components/ShaderBackground';
+import Tifanny from './components/Tifanny';
+import { withViewTransition, morphInto } from './utils/viewTransition';
 
 // Baslik harf harf yalnizca ilk goruntulemede animasyonlanir. memo: App'in her
 // render'inda 15 motion.span'in yeniden olusturulmasini engeller.
@@ -137,6 +140,13 @@ function App() {
   }, [activeDMs, chatPrefs.blocked, chatPrefs.pinnedDms]);
   const [errorMsg, setErrorMsg] = useState('');
   const [isLoading, setIsLoading] = useState(false);
+  // SM3.0: istek 1.8 sn'yi gecerse "sunucu uyaniyor" bilgisini goster
+  const [slowWake, setSlowWake] = useState(false);
+  useEffect(() => {
+    if (!isLoading) { setSlowWake(false); return; }
+    const t = window.setTimeout(() => setSlowWake(true), 1800);
+    return () => clearTimeout(t);
+  }, [isLoading]);
   const [isMainLogoFlipped, setIsMainLogoFlipped] = useState(false);
   // Sunucularim paneli: varsayilan kapali — istek uzerine acilir, listesi de
   // ancak o zaman yuklenir (lobide gereksiz fetch ve render maliyeti yok).
@@ -509,7 +519,8 @@ function App() {
         setMyCustomStatus(data.customStatus || 'online');
         setMyCustomStatusMessage(data.customStatusMessage || '');
         setMyShowLastSeen(data.showLastSeen !== false);
-        setAuthState('rooms');
+        // SM3.0: giris ekrani lobiye yumusak bir gecisle doner
+        withViewTransition(() => setAuthState('rooms'));
         connectSignalR();
         resyncWebPush();
       } else {
@@ -670,9 +681,12 @@ function App() {
         return;
       }
     }
-    setActiveRoom(room);
-    setRoomId(room.name);
-    setInRoom(true);
+    // SM3.0: tiklanan oda karti buyuyerek oda ekranina donusur
+    morphInto(
+      document.querySelector(`[data-room-card="${room.id}"]`),
+      '[data-room-screen]',
+      () => { setActiveRoom(room); setRoomId(room.name); setInRoom(true); },
+    );
   };
 
   const handleCreateRoom = async (data: { name: string; description?: string; isPrivate: boolean }) => {
@@ -887,8 +901,10 @@ function App() {
   // Lobiye dön: ses odalarında oturum arkaplanda mount kalır, ses sürer
   // (Discord tarzı). Yazı odalarında tutmanın anlamı yok — tam kapat.
   const handleReturnToLobby = () => {
-    if (isVoiceStyle) { setInRoom(false); setRoomDMUser(null); }
-    else handleDisconnectRoom();
+    withViewTransition(() => {
+      if (isVoiceStyle) { setInRoom(false); setRoomDMUser(null); }
+      else handleDisconnectRoom();
+    });
   };
 
   // Oda oturumu ağacı: activeRoom set olduğu sürece mount kalır; lobideyken
@@ -922,7 +938,7 @@ function App() {
   );
 
   const roomTree = activeRoom && (
-      <div key="room-session" className={inRoom ? 'flex h-[100dvh] overflow-hidden bg-bg-base' : 'hidden'}>
+      <div key="room-session" data-room-screen className={inRoom ? 'flex h-[100dvh] overflow-hidden bg-bg-base' : 'hidden'}>
         {/* Sol Mini Dock */}
         <MiniDock
           avatarId={avatarId}
@@ -1064,13 +1080,16 @@ function App() {
 
       {/* Arka plan: lav lambasi + suzulen isik kureleri (index.css) */}
       <div className={`app-background ${authState !== 'rooms' ? 'app-background--auth' : ''}`}>
-        <div className="lava" aria-hidden>
-          <span className="lava-blob" />
-          <span className="lava-blob" />
-          <span className="lava-blob" />
-          <span className="lava-blob" />
-          <span className="lava-blob" />
-        </div>
+        {/* SM3.0: canli shader zemini; WebGL yoksa eski lav lambasi */}
+        <ShaderBackground fallback={
+          <div className="lava" aria-hidden>
+            <span className="lava-blob" />
+            <span className="lava-blob" />
+            <span className="lava-blob" />
+            <span className="lava-blob" />
+            <span className="lava-blob" />
+          </div>
+        } />
         <FloatingOrbs />
       </div>
 
@@ -1161,7 +1180,7 @@ function App() {
               boyutu CSS ile aninda degisir, icerik yalnizca opacity/transform
               ile girer (compositor isi, olcum-yerlesim animasyonu yok). */}
           <div
-            className={`flex flex-col min-h-0 bg-bg-surface/60 border border-white/10 rounded-3xl p-4 overflow-hidden md:glass-panel md:flex-1 ${isDMOpen ? 'flex-1' : ''}`}
+            className={`flex flex-col min-h-0 bg-bg-surface/60 border border-white/10 rounded-3xl p-4 overflow-hidden md:glass-panel md:flex-1 transition-[flex-grow] duration-300 ease-out ${isDMOpen ? 'grow' : 'grow-0'}`}
           >
             <button
               onClick={() => setIsDMOpen(!isDMOpen)}
@@ -1179,14 +1198,27 @@ function App() {
               <ChevronDown size={16} className={`text-white/50 group-hover:text-white transition-transform duration-200 ${isDMOpen ? 'rotate-180' : ''}`} />
             </button>
 
+            {/* SM3.0: masaüstünde kapalı panelin boşluğunda Tifanny bekler */}
+            {!isDMOpen && (
+              <button
+                type="button"
+                onClick={() => setIsDMOpen(true)}
+                className="hidden md:flex flex-1 min-h-0 flex-col items-center justify-center gap-3 text-white/40 hover:text-white/70 text-[12px] transition-colors cursor-pointer"
+              >
+                <Tifanny size={72} />
+                <span>Mesajlarını görmek için tıkla</span>
+              </button>
+            )}
+
             <div
-              className={`flex flex-col overflow-hidden transition-opacity duration-200 ${isDMOpen ? 'flex-1 opacity-100 mt-2' : 'h-0 opacity-0 mt-0 pointer-events-none'}`}
+              className={`flex flex-col overflow-hidden basis-0 min-h-0 transition-[flex-grow,opacity,margin] duration-300 ease-out ${isDMOpen ? 'grow opacity-100 mt-2' : 'grow-0 opacity-0 mt-0 pointer-events-none'}`}
             >
               {/* DM Listesi */}
               <div className="max-h-[60vh] flex-1 overflow-y-auto custom-scrollbar pr-2 pb-4 pt-2 -mx-2 px-2">
                 {activeDMs.length === 0 ? (
-                  <div className="text-center py-6 text-white/30 text-[11px] px-2">
-                    Henüz özel mesaj yok. Yeni bir mesaj başlat!
+                  <div className="flex flex-col items-center text-center py-6 text-white/45 text-[12px] px-2 gap-3">
+                    <Tifanny size={64} mood="wave" />
+                    <span>Tifanny burada ama başka kimse yok.<br />Yeni bir mesaj başlat!</span>
                   </div>
                 ) : (
                   sortedDMs.map(user => (
@@ -1384,7 +1416,14 @@ function App() {
       )}
 
       <motion.div variants={containerVariants} initial="hidden" animate="visible"
-        className={`relative z-10 w-full max-w-[400px] min-w-0 flex flex-col md:max-h-[calc(100vh-40px)] glass-panel glass-panel-hero ${authState === 'rooms' ? 'px-5 pt-7 pb-5 md:px-8 md:pt-9 md:pb-6 md:w-auto md:max-w-none md:flex-1' : 'px-5 pt-6 pb-4 md:px-7 md:pt-7'}`}>
+        onPointerMove={(e) => {
+          // SM3.0: kartin uzerinde imleci izleyen yumusak isik (index.css: .spotlight)
+          const r = e.currentTarget.getBoundingClientRect();
+          e.currentTarget.style.setProperty('--sx', `${e.clientX - r.left}px`);
+          e.currentTarget.style.setProperty('--sy', `${e.clientY - r.top}px`);
+        }}
+        className={`relative z-10 w-full max-w-[400px] min-w-0 flex flex-col md:max-h-[calc(100vh-40px)] glass-panel glass-panel-hero spotlight-host ${authState === 'rooms' ? 'px-5 pt-7 pb-5 md:px-8 md:pt-9 md:pb-6 md:w-auto md:max-w-none md:flex-1' : 'px-5 pt-6 pb-4 md:px-7 md:pt-7'}`}>
+        <span className="spotlight" aria-hidden />
 
         <motion.div variants={itemVariants} className={`text-center ${authState === 'rooms' ? 'mb-7' : 'mb-4'}`}>
           <div className={`relative group inline-block cursor-pointer ${authState === 'rooms' ? 'mb-5' : 'mb-2'}`} onClick={() => setIsMainLogoFlipped(!isMainLogoFlipped)}>
@@ -1675,6 +1714,25 @@ function App() {
                   {isLoading ? 'Bekleniyor...' : (authState === 'login' ? 'Giriş Yap' : 'Kayıt Ol')}
                 </span>
               </button>
+
+              {/* SM3.0: sunucu uyanirken Tifanny kullaniciyi oyalar */}
+              <AnimatePresence>
+                {isLoading && slowWake && (
+                  <motion.div
+                    initial={{ opacity: 0, y: -6 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    exit={{ opacity: 0, y: -6 }}
+                    className="flex items-center gap-3 rounded-2xl px-3 py-2.5 bg-white/[0.04] border border-white/[0.08]"
+                    role="status"
+                  >
+                    <Tifanny size={44} mood="waiting" />
+                    <div className="text-left">
+                      <div className="text-[13px] font-semibold text-white/90">Tifanny sunucuyu uyandırıyor...</div>
+                      <div className="text-[11px] text-white/45">Uzun süre kimse girmediyse ilk giriş 15-20 saniye sürebilir.</div>
+                    </div>
+                  </motion.div>
+                )}
+              </AnimatePresence>
 
               {/* "veya" ayracı */}
               <div className="flex items-center gap-3 pt-1">

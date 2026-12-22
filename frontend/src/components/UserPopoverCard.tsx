@@ -8,6 +8,7 @@ import { parseGameStatus } from '../utils/activity';
 import { renderAvatar } from '../constants/avatars';
 import AvatarLightbox from './AvatarLightbox';
 import WeeklyBadges from './WeeklyBadges';
+import HoloCard from './HoloCard';
 
 export interface PopoverUser {
   userId?: string;
@@ -80,9 +81,9 @@ const UserPopoverCard: React.FC<UserPopoverCardProps> = ({
     <motion.div
       {...popoverMotion}
       onClick={(e) => e.stopPropagation()}
-      className="w-56 rounded-2xl overflow-hidden shadow-2xl"
-      style={{ background: 'var(--panel-deep)', border: '1px solid var(--panel-line)' }}
+      className="w-56"
     >
+      <HoloCard className="rounded-2xl overflow-hidden shadow-2xl" style={{ background: 'var(--panel-deep)', border: '1px solid var(--panel-line)' }}>
       {/* Üst banner */}
       <div className="h-14 transition-[background] duration-500" style={{ background: bannerBackground(profile?.bannerColor) }} />
       <div className="px-4 pb-4 -mt-6">
@@ -122,7 +123,7 @@ const UserPopoverCard: React.FC<UserPopoverCardProps> = ({
           </div>
         )}
 
-        <WeeklyBadges userId={user.userId} />
+        <WeeklyBadges userId={user.userId} celebrate={isSelf} />
 
         {profile?.bio && (
           <div className="mt-2.5">
@@ -199,6 +200,7 @@ const UserPopoverCard: React.FC<UserPopoverCardProps> = ({
           </>
         )}
       </div>
+      </HoloCard>
     </motion.div>
   );
 };

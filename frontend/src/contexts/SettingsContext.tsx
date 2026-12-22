@@ -1,3 +1,4 @@
+import { applyCustomPalette } from '../utils/customTheme';
 import React, { createContext, useContext, useState, useEffect, useCallback, useMemo } from 'react';
 
 // Acik tema kaldirildi: uygulamanin yuzeyleri koyu zemine gore tasarlanmis,
@@ -15,7 +16,9 @@ export const THEMES: { id: Theme; label: string }[] = [
 
 export type Accent =
   | 'violet' | 'blue' | 'emerald' | 'amber' | 'rose' | 'cyan'
-  | 'ocean' | 'sunsetpurple' | 'pastelblue' | 'milano' | 'palesun';
+  | 'ocean' | 'sunsetpurple' | 'pastelblue' | 'milano' | 'palesun'
+  // SM3.0: kullanicinin kendi sectigi renkten uretilen tema (customAccent)
+  | 'custom';
 
 // Her tema tum arayuzu boyar (zemin, yuzey, metin, vurgu, soundboard...).
 // Gercek degerler index.css'te; buradakiler yalnizca ayarlardaki onizleme
@@ -57,6 +60,7 @@ export interface Settings {
   // Görünüm / UI
   theme: Theme;
   accent: Accent;
+  customAccent: string;  // #rrggbb — accent 'custom' iken paletin kaynagi
   reducedMotion: boolean;
   glassEffect: boolean;  // Panellerdeki backdrop-blur. Pahalı — zayıf cihazlarda kapatılabilir.
   // Sade mod: Notlar akışı, rozetler, süs animasyonları gibi ekstraları gizler
@@ -85,6 +89,7 @@ const defaultSettings: Settings = {
   theme: 'dark',
   // SM2.0: ana renk mavi.
   accent: 'blue',
+  customAccent: '#ec4899',
   // SM2.0: animasyonlar varsayilan acik. Sistem "hareketi azalt" tercihi
   // MotionRoot ve CSS media query'leri uzerinden yine dikkate alinir.
   reducedMotion: false,
@@ -146,10 +151,11 @@ export const SettingsProvider: React.FC<{ children: React.ReactNode }> = ({ chil
   // Tema (data-accent) tum renkleri belirler; OLED yalnizca zemini siyaha indirir.
   useEffect(() => {
     document.documentElement.dataset.accent = settings.accent;
+    applyCustomPalette(settings.accent === 'custom' ? settings.customAccent : null, settings.theme === 'oled');
     // Mobil tarayici cubugu da temanin zeminine uysun
     const bg = getComputedStyle(document.documentElement).getPropertyValue('--bg-base').trim();
     if (bg) document.querySelector('meta[name="theme-color"]')?.setAttribute('content', bg);
-  }, [settings.accent, settings.theme]);
+  }, [settings.accent, settings.customAccent, settings.theme]);
 
   // Saf CSS efektlerini <html> sinifi uzerinden kontrol et — React'in
   // reducedMotion kontrolleri stylesheet'teki animasyonlara ulasamiyor.

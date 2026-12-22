@@ -1222,7 +1222,189 @@ html.reduce-motion .badge-shine { display: none; }
   transition: opacity 150ms ease;
 }
 
+/* ==============================================================
+   SM3.0 — yeni tasarim teknolojileri
+   Hepsi "varsa calisir, yoksa sessizce atlanir": destegi olmayan
+   tarayicida arayuz SM2.0'daki gibi gorunur.
+   ===================================================================== */
+
+/* Yukseklik "auto"ya da yumusakca animasyonlanabilsin (Chrome 129+) */
+:root { interpolate-size: allow-keywords; }
+
+/* ----- Canli shader zemini (ShaderBackground.tsx) ----- */
+.shader-bg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+  animation: sm-fade 1200ms ease both;
+}
+html.theme-oled .shader-bg { display: none; }
+
+/* ----- View Transitions (utils/viewTransition.ts) ----- */
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation-duration: 280ms;
+  animation-timing-function: var(--ease-out-expo);
+}
+/* Tema dalgasi: eski goruntu yerinde durur, yenisi daire olarak acilir */
+html[data-vt="theme"]::view-transition-old(root),
+html[data-vt="theme"]::view-transition-new(root) {
+  animation: none;
+  mix-blend-mode: normal;
+}
+html[data-vt="theme"]::view-transition-new(root) { z-index: 2; }
+/* Oda karti -> oda ekrani */
+::view-transition-group(room-morph) {
+  animation-duration: 560ms;
+  animation-timing-function: cubic-bezier(0.16, 1, 0.3, 1);
+  border-radius: 1rem;
+  overflow: clip;
+}
+::view-transition-old(room-morph),
+::view-transition-new(room-morph) {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: top left;
+}
+html[data-vt="room"]::view-transition-old(root) { animation: vt-fade-out 300ms ease both; }
+html[data-vt="room"]::view-transition-new(root) { animation: vt-fade-in 420ms 120ms ease both; }
+@keyframes vt-fade-out { to { opacity: 0; transform: scale(0.98); } }
+@keyframes vt-fade-in { from { opacity: 0; } }
+
+/* ----- Tifanny ----- */
+.tifanny { flex-shrink: 0; }
+
+/* ----- Giris karti: imleci izleyen isik ----- */
+.spotlight {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 400ms ease;
+  background:
+    radial-gradient(420px circle at var(--sx, 50%) var(--sy, 0%), rgba(var(--accent-light-rgb), 0.14), transparent 60%);
+  z-index: 0;
+}
+.spotlight-host:hover > .spotlight { opacity: 1; }
+.spotlight-host > :not(.spotlight) { position: relative; z-index: 1; }
+@media (hover: none) { .spotlight { display: none; } }
+
+/* ----- Holografik profil karti (HoloCard.tsx) ----- */
+.holo-card {
+  transform: perspective(800px) rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg));
+  transition: transform 500ms var(--ease-out-expo);
+  will-change: transform;
+}
+.holo-card.is-tilting { transition: transform 90ms linear; }
+.holo-shine {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  z-index: 40;
+  opacity: var(--holo-o, 0);
+  transition: opacity 350ms ease;
+  mix-blend-mode: color-dodge;
+  background:
+    radial-gradient(circle at var(--mx, 50%) var(--my, 50%), rgba(255, 255, 255, 0.28), transparent 42%),
+    linear-gradient(115deg, transparent 18%, rgba(255, 0, 170, 0.15) 34%, rgba(0, 229, 255, 0.15) 50%, rgba(255, 221, 0, 0.13) 66%, transparent 82%);
+  background-size: 100% 100%, 260% 260%;
+  background-position: center, var(--bgx, 50%) var(--bgy, 50%);
+}
+html.reduce-motion .holo-card { transform: none !important; }
+html.reduce-motion .holo-shine { display: none; }
+
+/* ----- Konusma aurasi (SpeakingAura.tsx) ----- */
+@property --aura-angle {
+  syntax: '<angle>';
+  inherits: false;
+  initial-value: 0deg;
+}
+.speaking-aura {
+  position: absolute;
+  inset: -5px;
+  pointer-events: none;
+  z-index: 0;
+  opacity: 0;
+  transform: scale(0.85);
+  transition: opacity 220ms ease, transform 320ms var(--ease-spring);
+}
+.speaking-aura.is-active { opacity: 1; transform: scale(1); }
+.speaking-aura-ring,
+.speaking-aura-glow {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+}
+.speaking-aura-ring {
+  padding: 2.5px;
+  background: conic-gradient(from var(--aura-angle), #34d399, rgba(var(--accent-light-rgb), 1), #f0abfc, #22d3ee, #34d399);
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
+  animation: aura-spin 2.4s linear infinite;
+}
+.speaking-aura-glow {
+  inset: -12px;
+  background: radial-gradient(closest-side, rgba(52, 211, 153, 0.75) 55%, rgba(var(--accent-light-rgb), 0.35) 75%, transparent);
+  filter: blur(8px);
+  animation: aura-breathe 1.7s ease-in-out infinite;
+}
+.speaking-aura:not(.is-active) .speaking-aura-ring,
+.speaking-aura:not(.is-active) .speaking-aura-glow { animation-play-state: paused; }
+@keyframes aura-spin { to { --aura-angle: 360deg; } }
+@keyframes aura-breathe {
+  0%, 100% { transform: scale(0.92); opacity: 0.7; }
+  30% { transform: scale(1.12); opacity: 1; }
+  55% { transform: scale(1.0); opacity: 0.8; }
+  75% { transform: scale(1.16); opacity: 0.95; }
+}
+html.reduce-motion .speaking-aura-ring,
+html.reduce-motion .speaking-aura-glow { animation: none; }
+
+/* ----- Mesaj listesi: kaydirdikca yumusakca belirme (scroll-driven) ----- */
+@supports (animation-timeline: view()) {
+  [id^="room-msg-"],
+  [id^="compact-msg-"],
+  [id^="text-msg-"],
+  [id^="msg-"] {
+    animation: msg-reveal linear both;
+    animation-timeline: view();
+    animation-range: entry 0% entry 70%;
+  }
+  html.reduce-motion [id^="room-msg-"],
+  html.reduce-motion [id^="compact-msg-"],
+  html.reduce-motion [id^="text-msg-"],
+  html.reduce-motion [id^="msg-"] { animation: none; }
+}
+@keyframes msg-reveal {
+  from { opacity: 0; transform: translateY(14px) scale(0.985); }
+  to { opacity: 1; transform: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  [id^="room-msg-"], [id^="compact-msg-"], [id^="text-msg-"], [id^="msg-"] { animation: none; }
+  .speaking-aura-ring, .speaking-aura-glow { animation: none; }
+}
+/* Kaydirma animasyonu her mesaji ayri bir katman yapar; acik menusu
+   (tepki secici, ...) olan mesaj alttaki mesajlarin ustunde kalsin. */
+[id^="room-msg-"]:is(:hover, :focus-within),
+[id^="compact-msg-"]:is(:hover, :focus-within),
+[id^="text-msg-"]:is(:hover, :focus-within),
+[id^="msg-"]:is(:hover, :focus-within) { z-index: 30; }
+=======
 /* Sade mod: arka plandaki lav lambası ve ışık küreleri gizlenir, zemin düz kalır */
 html.simple-mode .app-background .lava,
 html.simple-mode .app-background .orbs,
 html.simple-mode .app-background::after { display: none; }
+html.simple-mode .app-background .shader-bg { display: none; }
+/* Sade modda SM3.0 susleri de sakinlesir */
+html.simple-mode .holo-shine { display: none; }
+html.simple-mode .holo-card { transform: none !important; }
+html.simple-mode [id^="room-msg-"],
+html.simple-mode [id^="compact-msg-"],
+html.simple-mode [id^="text-msg-"],
+html.simple-mode [id^="msg-"] { animation: none; }
