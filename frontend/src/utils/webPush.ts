@@ -7,6 +7,9 @@ const ENABLED_KEY = 'webPushEnabled';
 export type PushState = 'unsupported' | 'server-disabled' | 'denied' | 'off' | 'on';
 
 export function webPushSupported(): boolean {
+  // Masaüstü uygulamasında (Electron) Web Push servisi yok; uygulama tepside
+  // açık kaldığı için sayfa bildirimleri zaten geliyor.
+  if (window.desktopApp?.isDesktop) return false;
   return 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
 }
 

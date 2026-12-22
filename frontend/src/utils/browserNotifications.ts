@@ -33,6 +33,8 @@ export function notify(title: string, body: string, opts: NotifyOptions = {}): v
       silent: false,
     });
     n.onclick = () => {
+      // Masaüstü uygulamasında window.focus() pencereyi tepsiden geri getirmiyor
+      if (window.desktopApp?.isDesktop) window.desktopApp.focus();
       window.focus();
       n.close();
     };
