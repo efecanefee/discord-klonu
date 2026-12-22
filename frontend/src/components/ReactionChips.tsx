@@ -1,4 +1,5 @@
 import React from 'react';
+import { haptic } from '../utils/haptics';
 
 export interface ReactionGroup {
   emoji: string;
@@ -24,7 +25,7 @@ const ReactionChips: React.FC<ReactionChipsProps> = ({ reactions, myUsername, on
           <button
             key={r.emoji}
             type="button"
-            onClick={() => onToggle(r.emoji)}
+            onClick={() => { haptic(); onToggle(r.emoji); }}
             title={r.usernames.join(', ')}
             className={`flex items-center gap-1 px-2 py-0.5 rounded-full border text-[12px] leading-none transition-colors cursor-pointer ${
               mine

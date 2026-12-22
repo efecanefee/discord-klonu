@@ -42,6 +42,7 @@ import { notify } from '../utils/browserNotifications';
 import { getLastRead, setLastRead } from '../utils/lastRead';
 import { useUnreadCounts, formatUnread } from '../hooks/useUnreadCounts';
 import ReactionChips, { type ReactionGroup } from './ReactionChips';
+import { haptic } from '../utils/haptics';
 
 export interface TextRoomInfo {
     name: string;
@@ -653,6 +654,7 @@ const TextChatRoom: React.FC<TextChatRoomProps> = ({ username, avatarId = 'defau
         const raw = override ?? messageInput;
         if (!raw.trim()) return;
         const text = raw.trim();
+        haptic();
         // Kendi mesajını gönderen yukarıdaysa da en alta iner
         scrollToBottom();
 
@@ -1336,7 +1338,7 @@ const TextChatRoom: React.FC<TextChatRoomProps> = ({ username, avatarId = 'defau
                                                                         {reactionPickerFor === msg.id && (
                                                                             <div className="absolute bottom-full mb-1 right-0 flex gap-0.5 bg-bg-surface border border-border-main rounded-full px-1.5 py-1 shadow-xl z-30">
                                                                                 {['👍', '❤️', '😂', '😮', '😢', '🔥'].map(e => (
-                                                                                    <button key={e} onClick={() => { signalrService.toggleReaction(activeChannelKey, msg.serverId!, e); setReactionPickerFor(null); }}
+                                                                                    <button key={e} onClick={() => { haptic(); signalrService.toggleReaction(activeChannelKey, msg.serverId!, e); setReactionPickerFor(null); }}
                                                                                         className="w-7 h-7 flex items-center justify-center text-[16px] rounded-full hover:bg-border-main transition-colors cursor-pointer">
                                                                                         {e}
                                                                                     </button>

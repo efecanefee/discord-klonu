@@ -1,4 +1,5 @@
-import React from 'react';
+import React, { useEffect, useRef } from 'react';
+import { confetti } from '../utils/confetti';
 import { motion } from 'framer-motion';
 import { spring } from '../utils/motion';
 import { useUserBadges, BADGE_COLORS, formatBadgeValue, formatVoice, type BadgeHolder } from '../utils/weeklyBadges';
@@ -6,6 +7,15 @@ import { useUserBadges, BADGE_COLORS, formatBadgeValue, formatVoice, type BadgeH
 interface WeeklyBadgesProps {
   userId?: string;
   showStats?: boolean; // bu haftanın sayıları (ses süresi, mesaj)
+  celebrate?: boolean;  // SM3.0: kendi kartında yeni kazanılan rozet için konfeti
+}
+
+// Bu haftanin pazartesisi (yerel saat) — rozet "goruldu" kaydinin anahtari
+function weekKey() {
+  const d = new Date();
+  d.setHours(0, 0, 0, 0);
+  d.setDate(d.getDate() - ((d.getDay() + 6) % 7));
+  return d.toISOString().slice(0, 10);
 }
 
 const Chip: React.FC<{ badge: BadgeHolder; live?: boolean; index: number }> = ({ badge, live, index }) => {
@@ -33,8 +43,25 @@ const Chip: React.FC<{ badge: BadgeHolder; live?: boolean; index: number }> = ({
 
 // Profil kartlarında haftalık rozetler: dolu çipler geçen haftanın kazanımları,
 // kesik kenarlı çipler bu hafta şu an önde olunan yarışlar.
-const WeeklyBadges: React.FC<WeeklyBadgesProps> = ({ userId, showStats = true }) => {
+const WeeklyBadges: React.FC<WeeklyBadgesProps> = ({ userId, showStats = true, celebrate = false }) => {
   const data = useUserBadges(userId);
+  const boxRef = useRef<HTMLDivElement>(null);
+
+  // Kazanilan rozet ilk kez gorulunce bir kerelik konfeti
+  useEffect(() => {
+    if (!celebrate || !data || !userId || data.earned.length === 0) return;
+    const storeKey = 'sm_badges_seen';
+    let seen: string[] = [];
+    try { seen = JSON.parse(localStorage.getItem(storeKey) || '[]'); } catch { seen = []; }
+    const wk = weekKey();
+    const fresh = data.earned.map(b => `${userId}:${wk}:${b.key}`).filter(k => !seen.includes(k));
+    if (fresh.length === 0) return;
+    localStorage.setItem(storeKey, JSON.stringify([...seen, ...fresh].slice(-60)));
+    const r = boxRef.current?.getBoundingClientRect();
+    const t = window.setTimeout(() => confetti(r ? { x: r.left + r.width / 2, y: r.top } : undefined), 350);
+    return () => clearTimeout(t);
+  }, [celebrate, data, userId]);
+
   if (!data) return null;
 
   // Aynı rozet hem kazanılmış hem önde ise tek (dolu) çip yeter
@@ -45,7 +72,7 @@ const WeeklyBadges: React.FC<WeeklyBadgesProps> = ({ userId, showStats = true })
   if (data.earned.length === 0 && leading.length === 0 && !hasStats) return null;
 
   return (
-    <div className="mt-2.5">
+    <div className="mt-2.5" ref={boxRef}>
       <div className="text-[10px] font-bold uppercase tracking-wider text-white/40">Haftalık Rozetler</div>
       {(data.earned.length > 0 || leading.length > 0) && (
         <div className="mt-1 flex flex-wrap gap-1">

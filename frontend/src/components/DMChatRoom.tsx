@@ -20,6 +20,7 @@ import SaveMessageButton from './SaveMessageButton';
 import SavedMessagesButton from './SavedMessagesButton';
 import AnchoredPanel from './AnchoredPanel';
 import MessageSearchButton, { type MessageSearchFilters, type MessageSearchResult } from './MessageSearchButton';
+import { haptic } from '../utils/haptics';
 
 // Metindeki http(s) linklerini tıklanabilir yapar; doğrudan resim/GIF linki görsel olarak açılır
 const linkify = (text: string, onDark: boolean): React.ReactNode[] =>
@@ -250,6 +251,7 @@ const DMChatRoom: React.FC<DMChatRoomProps> = ({ currentUser, targetUser, API_BA
     if (pasted) handleFileUpload(pasted);
 
     if (!newMessage.trim()) return;
+    haptic();
     scrollToBottom();
 
     const sent = await signalrService.sendDirectMessage(targetUser.id, newMessage.trim(), replyingToMessage?.id);

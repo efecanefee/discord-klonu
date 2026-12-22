@@ -5,6 +5,7 @@ import PinnedMessagesButton from './PinnedMessagesButton';
 import MessageSearchButton, { type MessageSearchFilters } from './MessageSearchButton';
 import PingBadge, { SignalBars } from './PingBadge';
 import SpeakingBars from './SpeakingBars';
+import SpeakingAura from './SpeakingAura';
 import { usePeerPings, useServerPing } from '../hooks/usePing';
 import { useAudioNotifications } from '../hooks/useAudioNotifications';
 import { Settings, LogOut, Send, Volume2, Mic, MicOff, VolumeX, Volume1, Camera, CameraOff, Monitor, MonitorOff, X, Code, Smile, Paperclip, Pencil, FileText, Reply, Users, Music2, Youtube, ListPlus, Maximize2, Minimize2, PictureInPicture2, Pin, Headphones, HeadphoneOff } from 'lucide-react';
@@ -47,6 +48,7 @@ import MentionAutocomplete from './MentionAutocomplete';
 import { notify } from '../utils/browserNotifications';
 import { getLastRead, setLastRead } from '../utils/lastRead';
 import ReactionChips, { type ReactionGroup } from './ReactionChips';
+import { haptic } from '../utils/haptics';
 
 interface ChatRoomProps {
     username: string;
@@ -832,6 +834,7 @@ const ChatRoom: React.FC<ChatRoomProps> = ({ username, avatarId = 'default', roo
         const raw = override ?? messageInput;
         if (!raw.trim()) return;
         const text = raw.trim();
+        haptic();
         // Kendi mesajını gönderen yukarıdaysa da en alta iner
         scrollToBottom();
 
@@ -1522,9 +1525,12 @@ const ChatRoom: React.FC<ChatRoomProps> = ({ username, avatarId = 'default', roo
                                         return (
                                             <div key={u.connectionId}
                                                 className={`relative min-h-[140px] flex flex-col items-center justify-center gap-3 rounded-xl border bg-bg-surface transition-colors ${isSpeaking ? 'border-emerald-500 shadow-[inset_0_0_0_1px_rgb(16,185,129)]' : 'border-border-main'}`}>
-                                                <div className={`w-20 h-20 rounded-full overflow-hidden flex items-center justify-center text-3xl bg-bg-card ${isSpeaking ? 'ring-2 ring-emerald-500 ring-offset-2 ring-offset-bg-surface' : ''}`}>
+<div className="relative w-20 h-20">
+<SpeakingAura active={isSpeaking} />
+                                                <div className={`relative z-10 w-20 h-20 rounded-full overflow-hidden flex items-center justify-center text-3xl bg-bg-card ${isSpeaking ? 'ring-2 ring-emerald-500 ring-offset-2 ring-offset-bg-surface' : ''}`}>
                                                     {renderAvatar(u.avatarId || 'default')}
                                                 </div>
+</div>
                                                 <span className="flex items-center gap-1.5 text-[14px] font-semibold text-text-main max-w-[90%] truncate">
                                                     {u.username}{isMe && <span className="text-[12px] font-normal text-text-muted">(Sen)</span>}
                                                     <SpeakingBars active={isSpeaking} />
@@ -1898,7 +1904,7 @@ const ChatRoom: React.FC<ChatRoomProps> = ({ username, avatarId = 'default', roo
                                                                                 {reactionPickerFor === msg.id && (
                                                                                     <div className="absolute bottom-full mb-1 right-0 flex gap-0.5 bg-bg-surface border border-border-main rounded-full px-1.5 py-1 shadow-xl z-30">
                                                                                         {['👍', '❤️', '😂', '😮', '😢', '🔥'].map(e => (
-                                                                                            <button key={e} onClick={() => { signalrService.toggleReaction(roomId, msg.serverId!, e); setReactionPickerFor(null); }}
+                                                                                            <button key={e} onClick={() => { haptic(); signalrService.toggleReaction(roomId, msg.serverId!, e); setReactionPickerFor(null); }}
                                                                                                 className="w-7 h-7 flex items-center justify-center text-[16px] rounded-full hover:bg-border-main transition-colors cursor-pointer">
                                                                                                 {e}
                                                                                             </button>
@@ -2061,27 +2067,8 @@ const ChatRoom: React.FC<ChatRoomProps> = ({ username, avatarId = 'default', roo
                                                         onClick={(e) => { setPopoverAnchor(e.currentTarget.getBoundingClientRect()); setPopoverUserConnId(prev => prev === u.connectionId ? null : u.connectionId); }}>
                                                         <div className="flex items-center gap-3">
                                                             <div className="relative">
-                                                                {/* Dalga animasyonu — konuşunca */}
-                                                                <AnimatePresence>
-                                                                    {isSpeaking && (
-                                                                        <>
-                                                                            <motion.div
-                                                                                initial={{ scale: 1, opacity: 0.6 }}
-                                                                                animate={{ scale: 1.8, opacity: 0 }}
-                                                                                exit={{ opacity: 0 }}
-                                                                                transition={{ duration: 1, repeat: Infinity, ease: 'easeOut' }}
-                                                                                className="absolute inset-0 rounded-[12px] bg-emerald-500/30 z-0"
-                                                                            />
-                                                                            <motion.div
-                                                                                initial={{ scale: 1, opacity: 0.4 }}
-                                                                                animate={{ scale: 1.5, opacity: 0 }}
-                                                                                exit={{ opacity: 0 }}
-                                                                                transition={{ duration: 1, repeat: Infinity, ease: 'easeOut', delay: 0.2 }}
-                                                                                className="absolute inset-0 rounded-[12px] bg-emerald-500/20 z-0"
-                                                                            />
-                                                                        </>
-                                                                    )}
-                                                                </AnimatePresence>
+                                                                {/* SM3.0: konuşma aurası */}
+                                                                <SpeakingAura active={isSpeaking} />
                                                                 <span className="voice-join-ring z-0" />
                                                                 <div className={`relative z-10 w-10 h-10 rounded-full bg-bg-surface flex items-center justify-center overflow-hidden border-2 shadow-sm transition-all duration-150 text-xl ${isSpeaking ? 'border-emerald-500 shadow-[0_0_16px_rgba(16,185,129,0.5)]' : 'border-primary-main'}`}>
                                                                     {renderAvatar(u.avatarId || 'default')}
