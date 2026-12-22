@@ -53,7 +53,9 @@ const SERVER_TAB = -1;
 
 const EmojiPicker: React.FC<EmojiPickerProps> = ({ onEmojiSelect, isOpen, onClose, customEmojis = [] }) => {
     const hasCustom = customEmojis.length > 0;
-    const [activeCategory, setActiveCategory] = useState(hasCustom ? SERVER_TAB : 0);
+    // null = henüz seçilmedi: sunucu emojisi varsa onların sekmesi açılır (emojiler sonradan yüklenebilir)
+    const [pickedCategory, setActiveCategory] = useState<number | null>(null);
+    const activeCategory = pickedCategory ?? (hasCustom ? SERVER_TAB : 0);
     const [searchQuery, setSearchQuery] = useState('');
     const q = searchQuery.trim().toLowerCase().replace(/:/g, '');
     const matchingCustom = q ? customEmojis.filter(e => e.name.includes(q)) : customEmojis;

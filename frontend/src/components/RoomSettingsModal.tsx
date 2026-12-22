@@ -24,7 +24,7 @@ const suggestName = (fileName: string) =>
 interface RoomSettingsModalProps {
   roomDbId: number;
   roomName: string;
-  initialDescription?: string;
+  initialDescription?: string | null;
   // Açıklama yalnızca kurucu tarafından değiştirilebilir; moderatörler diğer bölümleri görür
   isOwner?: boolean;
   onClose: () => void;
@@ -33,7 +33,7 @@ interface RoomSettingsModalProps {
 }
 
 const RoomSettingsModal: React.FC<RoomSettingsModalProps> = ({
-  roomDbId, roomName, initialDescription = '', isOwner = true, onClose, onDescriptionSaved, onEmojisChanged,
+  roomDbId, roomName, initialDescription: rawDescription, isOwner = true, onClose, onDescriptionSaved, onEmojisChanged,
 }) => {
   // Moderasyon
   const [slowMode, setSlowMode] = useState(0);
@@ -133,6 +133,8 @@ const RoomSettingsModal: React.FC<RoomSettingsModalProps> = ({
     }
   };
 
+  // Açıklaması olmayan odalarda null gelir; boş metin gibi davran
+  const initialDescription = rawDescription ?? '';
   const [description, setDescription] = useState(initialDescription);
   const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState(false);
@@ -246,7 +248,7 @@ const RoomSettingsModal: React.FC<RoomSettingsModalProps> = ({
                   placeholder={'Her satıra bir kelime (ya da virgülle ayır)'}
                   className={`${inputCls} resize-none`}
                 />
-                <p className="text-[11px] text-text-muted mt-1">Mesajlarda bu kelimeler yıldızla gizlenir (***). Büyük/küçük harf fark etmez, en fazla 100 kelime.</p>
+                <p className="text-[11px] text-text-muted mt-1">Mesajlarda bu kelimeler •••• ile gizlenir. Büyük/küçük harf fark etmez, en fazla 100 kelime.</p>
               </div>
               <div className="flex justify-end">
                 <button onClick={saveModeration} disabled={savingMod || !modDirty} className={primaryBtn} style={primaryBg}>

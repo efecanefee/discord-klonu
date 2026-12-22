@@ -450,9 +450,9 @@ const ChatRoom: React.FC<ChatRoomProps> = ({ username, avatarId = 'default', roo
             if (!isMounted) return;
             if (u === username) {
                 // Optimistic mesajın pending'ini kaldır, serverId'sini güncelle
-                // Kelime filtresi metni yıldızlayabilir (uzunluk aynı kalır)
+                // Kelime filtresi kelimeleri • ile örtebilir (uzunluk aynı kalır)
                 setMessages(prev => prev.map(msg =>
-                    msg.pending && msg.username === username && (msg.text === m || (msg.text.length === m.length && m.includes('*')))
+                    msg.pending && msg.username === username && (msg.text === m || (msg.text.length === m.length && m.includes('•')))
                         ? { ...msg, text: m, serverId: serverId || undefined, timestamp, pending: false }
                         : msg
                 ));

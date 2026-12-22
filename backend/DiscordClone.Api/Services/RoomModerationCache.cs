@@ -29,6 +29,7 @@ namespace DiscordClone.Api.Services
         private readonly ConcurrentDictionary<string, (RoomModeration Value, DateTime At)> _byKey = new();
         private readonly ConcurrentDictionary<string, DateTime> _lastMessageAt = new();
 
+        public const char MaskChar = '•';
         public const int MaxBannedWords = 100;
         public const int MaxBannedWordLength = 32;
         public static readonly int[] AllowedSlowModes = { 0, 5, 10, 30, 60, 300, 900, 3600 };
@@ -100,7 +101,7 @@ namespace DiscordClone.Api.Services
             catch (CultureNotFoundException) { return CultureInfo.InvariantCulture; }
         }
 
-        // Yasaklı kelimeleri yıldızla örter. Kelimenin tamamı eşleşmeli
+        // Yasaklı kelimeleri • ile örter (yıldız markdown'da italik/kalın sayılıp yutuluyordu). Kelimenin tamamı eşleşmeli
         // ("as" yasaklıysa "masa" etkilenmez); büyük/küçük harf ve Türkçe İ/ı fark etmez.
         public static string Mask(string text, IReadOnlyList<string> words)
         {
@@ -116,7 +117,7 @@ namespace DiscordClone.Api.Services
             var chars = text.ToCharArray();
             foreach (Match m in matches)
                 for (var i = m.Index; i < m.Index + m.Length; i++)
-                    if (!char.IsWhiteSpace(chars[i])) chars[i] = '*';
+                    if (!char.IsWhiteSpace(chars[i])) chars[i] = MaskChar;
             return new string(chars);
         }
     }

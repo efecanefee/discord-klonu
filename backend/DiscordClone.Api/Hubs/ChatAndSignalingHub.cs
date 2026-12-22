@@ -81,7 +81,7 @@ namespace DiscordClone.Api.Hubs
             return false;
         }
 
-        // Yasaklı kelimeleri yıldızla örter (uzunluk korunur)
+        // Yasaklı kelimeleri • ile örter (uzunluk korunur)
         private static string ApplyWordFilter(string text, RoomModeration mod)
         {
             try { return RoomModerationCache.Mask(text, mod.BannedWords); }

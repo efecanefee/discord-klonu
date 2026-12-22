@@ -371,9 +371,9 @@ const TextChatRoom: React.FC<TextChatRoomProps> = ({ username, avatarId = 'defau
         const handleReceiveMessage = (u: string, senderAvatarId: string, m: string, serverId: number, timestamp: number, replyToId?: number) => {
             if (!isMounted) return;
             if (u === username) {
-                // Kelime filtresi metni yıldızlayabilir (uzunluk aynı kalır)
+                // Kelime filtresi kelimeleri • ile örtebilir (uzunluk aynı kalır)
                 setMessages(prev => prev.map(msg =>
-                    msg.pending && msg.username === username && (msg.text === m || (msg.text.length === m.length && m.includes('*')))
+                    msg.pending && msg.username === username && (msg.text === m || (msg.text.length === m.length && m.includes('•')))
                         ? { ...msg, text: m, serverId: serverId || undefined, timestamp, pending: false }
                         : msg
                 ));
