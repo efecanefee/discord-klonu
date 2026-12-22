@@ -6,6 +6,7 @@ import { createNoiseGate, type NoiseGate } from '../utils/noiseGate';
 import { playConnectionLostSound, playSelfLeaveSound } from '../utils/sound';
 import { voiceControls, useVoiceControls } from '../utils/voiceControls';
 import { createSerialQueue, isPolite, watchPeerHealth } from '../utils/rtcRecovery';
+import { openMicWithFallback, setActiveMic } from '../utils/micDevice';
 
 // Kopan bir peer icin ust uste en fazla kac ICE restart denenir
 const MAX_ICE_RESTARTS = 3;
@@ -29,6 +30,9 @@ export function useVoiceChannel() {
     const { micBlocked: isMuted, deafened } = useVoiceControls();
     // ICE'i kalici olarak basarisiz olan peer'lar — UI'da uyari gostermek icin.
     const [connectionIssues, setConnectionIssues] = useState<Set<string>>(new Set());
+    // Acik ham mikrofon (kopma takibi icin) ve kopunca yeniden acma sayaci
+    const [micStream, setMicStream] = useState<MediaStream | null>(null);
+    const [micRestart, setMicRestart] = useState(0);
 
     // localStreamRef = peer'lara giden islenmis stream (kapidan gecmis).
     // rawStreamRef = getUserMedia'dan gelen ham stream; yalnizca stop() icin
@@ -58,15 +62,8 @@ export function useVoiceChannel() {
     // Ayarlardaki mikrofonla stream ac ('default' ise secimi tarayiciya birak),
     // ardindan gurultu kapisindan gecir. Donen stream peer'lara gonderilir.
     const openMic = useCallback(async (): Promise<{ raw: MediaStream; processed: MediaStream; gate: NoiseGate }> => {
-        const raw = await navigator.mediaDevices.getUserMedia({
-            audio: {
-                ...(microphoneId && microphoneId !== 'default' ? { deviceId: { exact: microphoneId } } : {}),
-                noiseSuppression: { ideal: noiseSuppression },
-                echoCancellation: { ideal: noiseSuppression },
-                autoGainControl: { ideal: noiseSuppression },
-            },
-            video: false,
-        });
+        // Kayitli mikrofon artik yoksa varsayilan mikrofona duser (kullanici uyarilir)
+        const raw = await openMicWithFallback(microphoneId, { noiseSuppression });
         const gate = createNoiseGate(raw, gateSettingsRef.current);
         return { raw, processed: gate.stream, gate };
     }, [microphoneId, noiseSuppression]);
@@ -252,6 +249,8 @@ export function useVoiceChannel() {
         // Ham stream ayrica durdurulmali — mikrofon isigi ancak boyle soner.
         rawStreamRef.current?.getTracks().forEach(t => t.stop());
         rawStreamRef.current = null;
+        setActiveMic(null);
+        setMicStream(null);
         setRemoteStreams(new Map());
         setSpeakingConnIds(new Set());
         setConnectionIssues(new Set());
@@ -279,6 +278,8 @@ export function useVoiceChannel() {
             rawStreamRef.current = raw;
             localStreamRef.current = processed;
             gateRef.current = gate;
+            setActiveMic(raw);
+            setMicStream(raw);
         } catch (e) {
             console.error('[Voice] Mikrofon açılamadı:', e);
             alert('Mikrofona erişilemedi. Tarayıcı izinlerini kontrol et.');
@@ -373,6 +374,21 @@ export function useVoiceChannel() {
         await signalrService.joinVoice(voiceKey);
     }, [openMic, createPeerConnection, leaveVoice, sendOffer, signalQueue]);
 
+    // Mikrofon cihazi koparsa (kulaklik cikti, Bluetooth degisti) track 'ended'
+    // olur; asagidaki effect'i yeniden tetikleyip mikrofonu tekrar ac. Kayitli
+    // cihaz artik yoksa openMicWithFallback varsayilana duser.
+    useEffect(() => {
+        const track = micStream?.getAudioTracks()[0];
+        if (!track) return;
+        const onEnded = () => {
+            if (rawStreamRef.current !== micStream) return;
+            console.warn('[Voice] Mikrofon koptu, yeniden aciliyor.');
+            setMicRestart(n => n + 1);
+        };
+        track.addEventListener('ended', onEnded);
+        return () => track.removeEventListener('ended', onEnded);
+    }, [micStream]);
+
     // Ayarlardan mikrofon degisirse: yeni stream ac, tum peer'larda track'i
     // degistir, eskisini durdur. Baglanti kopmaz, karsi taraf kesinti duymaz.
     useEffect(() => {
@@ -410,10 +426,12 @@ export function useVoiceChannel() {
             gateRef.current = opened.gate;
             localStreamRef.current = opened.processed;
             rawStreamRef.current = opened.raw;
+            setActiveMic(opened.raw);
+            setMicStream(opened.raw);
         })();
 
         return () => { cancelled = true; };
-    }, [openMic]);
+    }, [openMic, micRestart]);
 
     // Kapi ayarlari degisince calisan kapiya canli uygula — stream'i yeniden
     // acmaya gerek yok, boylece ses kesilmez. Bir sonraki kapinin baslangic
