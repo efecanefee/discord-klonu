@@ -47,7 +47,7 @@ import { useRoomExtras } from '../hooks/useRoomExtras';
 import { useSlowMode } from '../hooks/useSlowMode';
 import { withCustomEmojis } from '../utils/customEmoji';
 import { formatSlowMode } from '../services/roomExtrasApi';
-import { MAX_UPLOAD_BYTES, MAX_UPLOAD_LABEL } from '../utils/uploadLimits';
+import { MAX_UPLOAD_BYTES, MAX_UPLOAD_LABEL, uploadErrorMessage } from '../utils/uploadLimits';
 
 export interface TextRoomInfo {
     name: string;
@@ -740,7 +740,7 @@ const TextChatRoom: React.FC<TextChatRoomProps> = ({ username, avatarId = 'defau
             }, 500);
         } catch (err) {
             console.error('Dosya yükleme hatası:', err);
-            alert('Dosya yüklenemedi.');
+            alert(uploadErrorMessage(err));
         }
         setIsUploading(false);
     }, [activeChannelKey, username, avatarId, playSendSound, API_BASE_URL]);
@@ -1027,7 +1027,7 @@ const TextChatRoom: React.FC<TextChatRoomProps> = ({ username, avatarId = 'defau
 
                         {/* Arama */}
                         <MessageSearchButton search={searchChannelMessages} people={searchPeople} myUsername={username}
-                            onJump={jumpToMessage} resetKey={activeChannelKey} />
+                            onJump={jumpToMessage} resetKey={activeChannelKey} emojiMap={roomExtras.emojiMap} />
 
                         {/* Davet linkini kopyala */}
                         {roomInfo?.roomCode && (
@@ -1455,16 +1455,16 @@ const TextChatRoom: React.FC<TextChatRoomProps> = ({ username, avatarId = 'defau
                         </div>
                     )}
                     <form onSubmit={handleSendMessage}
-                        className="flex flex-row items-center p-2.5 bg-bg-surface border border-border-main rounded-2xl shadow-card focus-within:border-primary-main transition-all duration-200 relative z-20">
+                        className="flex flex-row items-center p-1.5 sm:p-2.5 bg-bg-surface border border-border-main rounded-2xl shadow-card focus-within:border-primary-main transition-all duration-200 relative z-20">
 
-                        <button type="button" onClick={() => setShowEmojiPicker(p => !p)} className="p-3 text-text-muted hover:text-text-main transition-colors cursor-pointer ml-1">
+                        <button type="button" onClick={() => setShowEmojiPicker(p => !p)} className="p-2 sm:p-3 text-text-muted hover:text-text-main transition-colors cursor-pointer sm:ml-1">
                             <Smile size={20} />
                         </button>
                         <button type="button" onClick={() => { setShowGifPicker(p => !p); setShowEmojiPicker(false); }} title="GIF gönder" aria-label="GIF gönder"
-                            className={`p-2.5 transition-colors cursor-pointer min-w-[40px] min-h-[44px] flex items-center justify-center ${showGifPicker ? 'text-primary-main' : 'text-text-muted hover:text-text-main'}`}>
+                            className={`p-1.5 sm:p-2.5 transition-colors cursor-pointer min-w-[36px] sm:min-w-[40px] min-h-[44px] flex items-center justify-center ${showGifPicker ? 'text-primary-main' : 'text-text-muted hover:text-text-main'}`}>
                             <span className="text-[10px] font-black leading-none tracking-wide border-[1.5px] border-current rounded-[5px] px-1 py-[3px]">GIF</span>
                         </button>
-                        <button type="button" onClick={() => fileInputRef.current?.click()} className="p-3 text-text-muted hover:text-text-main transition-colors cursor-pointer">
+                        <button type="button" onClick={() => fileInputRef.current?.click()} className="p-2 sm:p-3 text-text-muted hover:text-text-main transition-colors cursor-pointer">
                             <Paperclip size={20} />
                         </button>
                         <input type="file" ref={fileInputRef} className="hidden" onChange={handleFileInputChange} />
@@ -1473,10 +1473,10 @@ const TextChatRoom: React.FC<TextChatRoomProps> = ({ username, avatarId = 'defau
                             onKeyDown={handleInputKeyDown} onPaste={pastedImage.onPaste}
                             onBlur={() => setMentionQuery(null)}
                             placeholder={isUploading ? "Dosya yükleniyor..." : slowMode.secondsLeft > 0 ? `Yavaş mod: ${slowMode.secondsLeft} sn bekle` : "Sohbete mesajını yaz..."} disabled={isUploading}
-                            className="w-full bg-transparent px-3 py-3.5 placeholder:text-text-muted text-text-main focus:outline-none text-[15px] flex-1" autoFocus />
+                            className="w-full min-w-0 bg-transparent px-2 sm:px-3 py-3.5 placeholder:text-text-muted text-text-main focus:outline-none text-[15px] flex-1" autoFocus />
 
                         <button type="submit" disabled={(!messageInput.trim() && !pastedImage.file) || isUploading || slowMode.secondsLeft > 0}
-                            className="flex items-center justify-center px-4 sm:px-6 py-4 mr-1 rounded-xl bg-[linear-gradient(135deg,var(--color-primary-main),var(--accent-fill-end))] text-white font-semibold disabled:opacity-50 transition-all hover:-translate-y-[2px] hover:brightness-110 active:scale-[0.97] shadow-sm cursor-pointer min-w-[44px] min-h-[44px]">
+                            className="flex items-center justify-center px-3 sm:px-6 py-4 sm:mr-1 rounded-xl bg-[linear-gradient(135deg,var(--color-primary-main),var(--accent-fill-end))] text-white font-semibold disabled:opacity-50 transition-all hover:-translate-y-[2px] hover:brightness-110 active:scale-[0.97] shadow-sm cursor-pointer min-w-[44px] min-h-[44px]">
                             <Send size={18} className="mr-0 sm:mr-2" />
                             <span className="hidden sm:inline">Gönder</span>
                         </button>

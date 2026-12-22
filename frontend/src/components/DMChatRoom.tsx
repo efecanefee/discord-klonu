@@ -14,7 +14,7 @@ import EditedTag from './EditedTag';
 import LinkPreviews from './LinkPreviews';
 import { useStickToBottom } from '../hooks/useStickToBottom';
 import { renderMarkdown } from '../utils/markdown';
-import { MAX_UPLOAD_BYTES, MAX_UPLOAD_LABEL } from '../utils/uploadLimits';
+import { MAX_UPLOAD_BYTES, MAX_UPLOAD_LABEL, uploadErrorMessage } from '../utils/uploadLimits';
 import { useChatPrefs, dmMuteKey, blockUser, unblockUser, setDmPinned, loadChatPrefs } from '../utils/chatPrefs';
 import MuteMenuButton from './MuteMenuButton';
 import SaveMessageButton from './SaveMessageButton';
@@ -314,7 +314,7 @@ const DMChatRoom: React.FC<DMChatRoomProps> = ({ currentUser, targetUser, API_BA
       if (!await signalrService.sendDirectFileMessage(targetUser.id, data.url, file.name)) loadChatPrefs();
     } catch (err) {
       console.error('DM dosya yükleme hatası:', err);
-      alert('Dosya yüklenemedi.');
+      alert(uploadErrorMessage(err));
     } finally {
       setIsUploading(false);
     }

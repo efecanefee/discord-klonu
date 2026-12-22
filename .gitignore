@@ -12,3 +12,6 @@ GELISTIRME_PLANI.md
 *.db
 *.db-shm
 *.db-wal
+
+# Yerel geliştirmede yüklenen dosyalar
+backend/DiscordClone.Api/wwwroot/uploads/

@@ -8,7 +8,7 @@ import SpeakingBars from './SpeakingBars';
 import SpeakingAura from './SpeakingAura';
 import { usePeerPings, useServerPing } from '../hooks/usePing';
 import { useAudioNotifications } from '../hooks/useAudioNotifications';
-import { Settings, LogOut, Send, Volume2, Mic, MicOff, VolumeX, Volume1, Camera, CameraOff, Monitor, MonitorOff, X, Code, Smile, Paperclip, Pencil, FileText, Reply, Users, Music2, Youtube, ListPlus, Maximize2, Minimize2, PictureInPicture2, Pin, Headphones, HeadphoneOff } from 'lucide-react';
+import { Settings, LogOut, Send, Volume2, Mic, MicOff, VolumeX, Volume1, Camera, CameraOff, Monitor, MonitorOff, X, Code, Smile, Paperclip, Pencil, FileText, Reply, Users, Music2, Youtube, ListPlus, Maximize2, Minimize2, PictureInPicture2, Pin, Headphones, HeadphoneOff, Plus } from 'lucide-react';
 import PastedImagePreview from './PastedImagePreview';
 import { usePastedImage } from '../hooks/usePastedImage';
 import { useWebRTC } from '../hooks/useWebRTC';
@@ -42,7 +42,7 @@ import { renderMarkdown } from '../utils/markdown';
 import { useRoomExtras } from '../hooks/useRoomExtras';
 import { useSlowMode } from '../hooks/useSlowMode';
 import { withCustomEmojis } from '../utils/customEmoji';
-import { MAX_UPLOAD_BYTES, MAX_UPLOAD_LABEL } from '../utils/uploadLimits';
+import { MAX_UPLOAD_BYTES, MAX_UPLOAD_LABEL, uploadErrorMessage } from '../utils/uploadLimits';
 import { useChatPrefs, isMuted as isChatMuted, isBlockedUsername, roomMuteKey } from '../utils/chatPrefs';
 import MuteMenuButton from './MuteMenuButton';
 import SavedMessagesButton from './SavedMessagesButton';
@@ -369,6 +369,7 @@ const ChatRoom: React.FC<ChatRoomProps> = ({ username, avatarId = 'default', roo
     const isAnaSalon = roomId === 'Ana Salon';
     const [showSoundboard, setShowSoundboard] = useState(false);
     const [showYoutubeInput, setShowYoutubeInput] = useState(false);
+    const [showMoreTools, setShowMoreTools] = useState(false);
     const [youtubeUrlInput, setYoutubeUrlInput] = useState('');
     // SignalR effect'inin dep dizisine girmesinler diye ref üzerinden okunurlar
     const masterVolumeRef = useRef(masterVolume);
@@ -937,7 +938,7 @@ const ChatRoom: React.FC<ChatRoomProps> = ({ username, avatarId = 'default', roo
             }, 500);
         } catch (err) {
             console.error('Dosya yükleme hatası:', err);
-            alert('Dosya yüklenemedi.');
+            alert(uploadErrorMessage(err));
         }
         setIsUploading(false);
     }, [roomId, username, playSendSound, API_BASE_URL]);
@@ -1662,7 +1663,7 @@ const ChatRoom: React.FC<ChatRoomProps> = ({ username, avatarId = 'default', roo
                                     <SavedMessagesButton className="relative text-text-muted hover:text-text-main transition-colors cursor-pointer [&>svg]:w-[13px] [&>svg]:h-[13px]" />
                                     <PinnedMessagesButton pins={pins} canPin={canPin} myUsername={username} onUnpin={togglePin} onJump={jumpToMessage}
                                         className="relative text-text-muted hover:text-text-main transition-colors cursor-pointer [&>svg]:w-[13px] [&>svg]:h-[13px]" />
-                                    <MessageSearchButton search={searchRoomMessages} people={searchPeople} myUsername={username} onJump={jumpToMessage} resetKey={roomId} iconSize={13}
+                                    <MessageSearchButton search={searchRoomMessages} people={searchPeople} myUsername={username} onJump={jumpToMessage} resetKey={roomId} emojiMap={roomExtras.emojiMap} iconSize={13}
                                         className="relative text-text-muted hover:text-text-main transition-colors cursor-pointer" />
                                 </div>
                             </div>
@@ -1808,7 +1809,7 @@ const ChatRoom: React.FC<ChatRoomProps> = ({ username, avatarId = 'default', roo
                                     <SavedMessagesButton className="relative p-1.5 rounded-lg text-text-muted hover:text-text-main transition-colors cursor-pointer [&>svg]:w-4 [&>svg]:h-4" />
                                     <PinnedMessagesButton pins={pins} canPin={canPin} myUsername={username} onUnpin={togglePin} onJump={jumpToMessage}
                                         className="relative p-1.5 rounded-lg text-text-muted hover:text-text-main transition-colors cursor-pointer [&>svg]:w-4 [&>svg]:h-4" />
-                                    <MessageSearchButton search={searchRoomMessages} people={searchPeople} myUsername={username} onJump={jumpToMessage} resetKey={roomId} iconSize={16}
+                                    <MessageSearchButton search={searchRoomMessages} people={searchPeople} myUsername={username} onJump={jumpToMessage} resetKey={roomId} emojiMap={roomExtras.emojiMap} iconSize={16}
                                         className="relative p-1.5 rounded-lg text-text-muted hover:text-text-main transition-colors cursor-pointer" />
                                 </div>
 
@@ -1975,12 +1976,9 @@ const ChatRoom: React.FC<ChatRoomProps> = ({ username, avatarId = 'default', roo
                                     </div>
                                 )}
                                 <PastedImagePreview file={pastedImage.file} previewUrl={pastedImage.previewUrl} onCancel={pastedImage.clear} />
-                                <form onSubmit={handleSendMessage}
-                                    className="flex flex-row items-center p-1.5 bg-bg-surface border border-border-main rounded-xl focus-within:border-primary-main transition-all duration-200 relative z-20">
-                                
-                                    <button type="button" onClick={() => { setShowEmojiPicker(p => !p); setShowSoundboard(false); setShowYoutubeInput(false); }} className="p-3 text-text-muted hover:text-text-main transition-colors cursor-pointer ml-1">
-                                        <Smile size={20} />
-                                    </button>
+                                {showMoreTools && (
+                                    <div onClick={() => setShowMoreTools(false)}
+                                        className="sm:hidden absolute bottom-full mb-2 left-3 z-40 flex items-center gap-0.5 px-1 py-0.5 bg-bg-surface border border-border-main rounded-xl shadow-xl">
                                     <button type="button" onClick={() => { setShowGifPicker(p => !p); setShowEmojiPicker(false); }} title="GIF gönder" aria-label="GIF gönder"
                                         className={`p-2.5 transition-colors cursor-pointer min-w-[40px] min-h-[44px] flex items-center justify-center ${showGifPicker ? 'text-primary-main' : 'text-text-muted hover:text-text-main'}`}>
                                         <span className="text-[10px] font-black leading-none tracking-wide border-[1.5px] border-current rounded-[5px] px-1 py-[3px]">GIF</span>
@@ -1988,7 +1986,6 @@ const ChatRoom: React.FC<ChatRoomProps> = ({ username, avatarId = 'default', roo
                                     <button type="button" onClick={() => fileInputRef.current?.click()} className="p-3 text-text-muted hover:text-text-main transition-colors cursor-pointer">
                                         <Paperclip size={20} />
                                     </button>
-                                    <input type="file" ref={fileInputRef} className="hidden" onChange={handleFileInputChange} />
                                     {isAnaSalon && (
                                         <>
                                             <button type="button" onClick={() => { setShowSoundboard(p => !p); setShowYoutubeInput(false); setShowEmojiPicker(false); }} title="Soundboard & Ses Mağazası" data-open={showSoundboard} className="sb-trigger p-3 transition-colors cursor-pointer">
@@ -1999,11 +1996,44 @@ const ChatRoom: React.FC<ChatRoomProps> = ({ username, avatarId = 'default', roo
                                             </button>
                                         </>
                                     )}
+                                    </div>
+                                )}
+                                <form onSubmit={handleSendMessage}
+                                    className="flex flex-row items-center p-1.5 bg-bg-surface border border-border-main rounded-xl focus-within:border-primary-main transition-all duration-200 relative z-20">
+                                
+                                    <button type="button" onClick={() => { setShowEmojiPicker(p => !p); setShowSoundboard(false); setShowYoutubeInput(false); }} className="p-2 sm:p-3 text-text-muted hover:text-text-main transition-colors cursor-pointer sm:ml-1">
+                                        <Smile size={20} />
+                                    </button>
+                                    <input type="file" ref={fileInputRef} className="hidden" onChange={handleFileInputChange} />
+                                    {/* Telefonda yer açmak için ek araçlar + menüsünde; masaüstünde yerinde durur */}
+                                    <button type="button" onClick={() => setShowMoreTools(v => !v)} title="Diğer araçlar" aria-label="Diğer araçlar" aria-expanded={showMoreTools}
+                                        className={`sm:hidden p-2 min-w-[40px] min-h-[44px] flex items-center justify-center transition-colors cursor-pointer ${showMoreTools ? 'text-primary-main' : 'text-text-muted hover:text-text-main'}`}>
+                                        <Plus size={20} className={`transition-transform ${showMoreTools ? 'rotate-45' : ''}`} />
+                                    </button>
+                                    <div className="hidden sm:contents">
+                                    <button type="button" onClick={() => { setShowGifPicker(p => !p); setShowEmojiPicker(false); }} title="GIF gönder" aria-label="GIF gönder"
+                                        className={`p-2.5 transition-colors cursor-pointer min-w-[40px] min-h-[44px] flex items-center justify-center ${showGifPicker ? 'text-primary-main' : 'text-text-muted hover:text-text-main'}`}>
+                                        <span className="text-[10px] font-black leading-none tracking-wide border-[1.5px] border-current rounded-[5px] px-1 py-[3px]">GIF</span>
+                                    </button>
+                                    <button type="button" onClick={() => fileInputRef.current?.click()} className="p-3 text-text-muted hover:text-text-main transition-colors cursor-pointer">
+                                        <Paperclip size={20} />
+                                    </button>
+                                    {isAnaSalon && (
+                                        <>
+                                            <button type="button" onClick={() => { setShowSoundboard(p => !p); setShowYoutubeInput(false); setShowEmojiPicker(false); }} title="Soundboard & Ses Mağazası" data-open={showSoundboard} className="sb-trigger p-3 transition-colors cursor-pointer">
+                                                <Music2 size={20} />
+                                            </button>
+                                            <button type="button" onClick={() => { setShowYoutubeInput(p => !p); setShowSoundboard(false); setShowEmojiPicker(false); }} title="YouTube'dan müzik aç" className={`p-3 transition-colors cursor-pointer ${showYoutubeInput ? 'text-primary-main' : 'text-text-muted hover:text-text-main'}`}>
+                                                <Youtube size={20} />
+                                            </button>
+                                        </>
+                                    )}
+                                    </div>
                                 
                                     <input type="text" value={messageInput} onChange={handleInputChange}
                                         onKeyDown={handleInputKeyDown} onPaste={pastedImage.onPaste} onBlur={() => setMentionQuery(null)}
                                         placeholder={isUploading ? "Dosya yükleniyor..." : slowMode.secondsLeft > 0 ? `Yavaş mod: ${slowMode.secondsLeft} sn bekle` : "Sohbete mesajını yaz..."} disabled={isUploading}
-                                        className="w-full bg-transparent px-3 py-2.5 placeholder:text-text-muted text-text-main focus:outline-none text-[15px] flex-1" autoFocus />
+                                        className="w-full min-w-0 bg-transparent px-2 sm:px-3 py-2.5 placeholder:text-text-muted text-text-main focus:outline-none text-[15px] flex-1" autoFocus />
                                 
                                     <button type="submit" disabled={(!messageInput.trim() && !pastedImage.file) || isUploading || slowMode.secondsLeft > 0}
                                         className="flex items-center justify-center px-3 sm:px-4 py-2.5 mr-0.5 rounded-xl bg-[linear-gradient(135deg,var(--color-primary-main),var(--accent-fill-end))] text-white font-semibold disabled:opacity-50 transition-all hover:brightness-110 active:scale-[0.97] shadow-sm cursor-pointer min-w-[44px] min-h-[44px]">

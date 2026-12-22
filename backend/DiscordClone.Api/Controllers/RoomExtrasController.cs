@@ -91,7 +91,9 @@ namespace DiscordClone.Api.Controllers
             if (await _db.RoomEmojis.AnyAsync(e => e.RoomId == roomId && e.Name == name))
                 return Conflict($":{name}: adında bir emoji zaten var.");
 
-            var url = await _storage.SaveAsync(file, $"emoji-{roomId}-{Guid.NewGuid():N}{ext}", Request);
+            string url;
+            try { url = await _storage.SaveAsync(file, $"emoji-{roomId}-{Guid.NewGuid():N}{ext}", Request); }
+            catch (FileStorageException ex) { return StatusCode(ex.StatusCode, ex.Message); }
             var emoji = new RoomEmoji { RoomId = roomId, Name = name, Url = url, CreatedByUserId = CurrentUserId };
             _db.RoomEmojis.Add(emoji);
             try { await _db.SaveChangesAsync(); }
