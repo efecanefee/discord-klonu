@@ -1221,3 +1221,8 @@ html.reduce-motion .badge-shine { display: none; }
   animation: sm-pop 0.3s var(--ease-out-expo) both;
   transition: opacity 150ms ease;
 }
+
+/* Sade mod: arka plandaki lav lambası ve ışık küreleri gizlenir, zemin düz kalır */
+html.simple-mode .app-background .lava,
+html.simple-mode .app-background .orbs,
+html.simple-mode .app-background::after { display: none; }

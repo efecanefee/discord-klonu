@@ -26,6 +26,7 @@ namespace DiscordClone.Api.Data
         public DbSet<UserMute> UserMutes { get; set; }
         public DbSet<DmPin> DmPins { get; set; }
         public DbSet<SavedMessage> SavedMessages { get; set; }
+        public DbSet<RoomEmoji> RoomEmojis { get; set; }
 
         protected override void OnModelCreating(ModelBuilder modelBuilder)
         {
@@ -138,6 +139,10 @@ namespace DiscordClone.Api.Data
                 .Property(r => r.IsPrivate).HasColumnName("is_private").HasDefaultValue(false);
             modelBuilder.Entity<Room>()
                 .Property(r => r.RoomCode).HasColumnName("room_code").HasMaxLength(8);
+            modelBuilder.Entity<Room>()
+                .Property(r => r.SlowModeSeconds).HasColumnName("slow_mode_seconds").HasDefaultValue(0);
+            modelBuilder.Entity<Room>()
+                .Property(r => r.BannedWords).HasColumnName("banned_words").HasDefaultValue("");
             modelBuilder.Entity<Room>()
                 .HasIndex(r => r.Name).IsUnique();
             modelBuilder.Entity<Room>()
@@ -357,6 +362,15 @@ namespace DiscordClone.Api.Data
             modelBuilder.Entity<SavedMessage>().Property(m => m.FileName).HasColumnName("file_name");
             modelBuilder.Entity<SavedMessage>().Property(m => m.MessageTs).HasColumnName("message_ts");
             modelBuilder.Entity<SavedMessage>().Property(m => m.SavedAt).HasColumnName("saved_at");
+
+            modelBuilder.Entity<RoomEmoji>().ToTable("room_emojis");
+            modelBuilder.Entity<RoomEmoji>().Property(e => e.Id).HasColumnName("id");
+            modelBuilder.Entity<RoomEmoji>().Property(e => e.RoomId).HasColumnName("room_id");
+            modelBuilder.Entity<RoomEmoji>().Property(e => e.Name).HasColumnName("name");
+            modelBuilder.Entity<RoomEmoji>().Property(e => e.Url).HasColumnName("url");
+            modelBuilder.Entity<RoomEmoji>().Property(e => e.CreatedByUserId).HasColumnName("created_by_user_id");
+            modelBuilder.Entity<RoomEmoji>().Property(e => e.CreatedAt).HasColumnName("created_at");
+            modelBuilder.Entity<RoomEmoji>().HasIndex(e => new { e.RoomId, e.Name }).IsUnique();
         }
     }
 }

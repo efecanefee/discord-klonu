@@ -53,9 +53,11 @@ namespace DiscordClone.Api.Hubs
         private readonly IRoomAuthorizationService _roomAuth;
         private readonly IPushNotificationService _push;
         private readonly IWeeklyStatsService _weeklyStats;
+        private readonly IRoomModerationCache _moderation;
 
-        public ChatAndSignalingHub(AppDbContext db, IRoomAuthorizationService roomAuth, IPushNotificationService push, IWeeklyStatsService weeklyStats)
+        public ChatAndSignalingHub(AppDbContext db, IRoomAuthorizationService roomAuth, IPushNotificationService push, IWeeklyStatsService weeklyStats, IRoomModerationCache moderation)
         {
+            _moderation = moderation;
             _db = db;
             _roomAuth = roomAuth;
             _push = push;
@@ -66,6 +68,25 @@ namespace DiscordClone.Api.Hubs
 
         private static string Preview(string text, int max = 140) =>
             text.Length <= max ? text : text[..(max - 1)] + "…";
+
+        // Yavaş mod kontrolü. Kurucu ve moderatörler muaf. Yazamıyorsa göndereni
+        // bilgilendirir ve false döner.
+        private async Task<bool> PassSlowModeAsync(string messageKey, string? userId, RoomModeration mod)
+        {
+            if (mod.SlowModeSeconds <= 0 || mod.IsSystemRoom || string.IsNullOrEmpty(userId)) return true;
+            if (await _roomAuth.CanManageAsync(mod.RoomId, userId)) return true;
+            var wait = _moderation.TryConsumeSlowMode(userId, messageKey, mod.SlowModeSeconds);
+            if (wait <= 0) return true;
+            await Clients.Caller.SendAsync("MessageRejected", messageKey, "slowmode", wait);
+            return false;
+        }
+
+        // Yasaklı kelimeleri • ile örter (uzunluk korunur)
+        private static string ApplyWordFilter(string text, RoomModeration mod)
+        {
+            try { return RoomModerationCache.Mask(text, mod.BannedWords); }
+            catch (RegexMatchTimeoutException) { return text; }
+        }
 
         // İki kullanıcıdan biri diğerini engellediyse aralarında DM olmaz
         private Task<bool> IsBlockedEitherWayAsync(string a, string b) =>
@@ -364,6 +385,10 @@ namespace DiscordClone.Api.Hubs
             var username = Context.User?.Identity?.Name ?? requestedUsername;
             var avatarId = Context.User?.FindFirst("AvatarId")?.Value ?? "default";
             
+            var mod = await _moderation.GetAsync(_db, roomId);
+            if (!await PassSlowModeAsync(roomId, userId, mod)) return;
+            message = ApplyWordFilter(message ?? string.Empty, mod);
+
             var timestamp = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
 
             // Önce yayınla
@@ -428,6 +453,10 @@ namespace DiscordClone.Api.Hubs
         {
             var userId = Context.UserIdentifier;
             var username = Context.User?.Identity?.Name ?? requestedUsername;
+
+            var mod = await _moderation.GetAsync(_db, roomId);
+            if (!await PassSlowModeAsync(roomId, userId, mod)) return;
+
             var timestamp = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
 
             // Önce yayınla
@@ -637,7 +666,9 @@ namespace DiscordClone.Api.Hubs
             if (newText.Length == 0 || newText.Length > MaxEditLength) return;
 
             var msg = await _db.Messages.FirstOrDefaultAsync(m => m.Id == messageId && m.Username == username && !m.IsDeleted);
-            if (msg == null || msg.Text == newText) return;
+            if (msg == null) return;
+            newText = ApplyWordFilter(newText, await _moderation.GetAsync(_db, msg.RoomId));
+            if (msg.Text == newText) return;
 
             msg.Text = newText;
             msg.IsEdited = true;

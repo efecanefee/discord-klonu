@@ -1313,7 +1313,7 @@ function App() {
       {authState === 'rooms' && (
         <div className="md:hidden w-full max-w-[400px] space-y-3">
           <ClockPanel compact />
-          <ActivityFeed rooms={rooms} />
+          {!settings.simpleMode && <ActivityFeed rooms={rooms} />}
         </div>
       )}
       {/* Mobil alt menü — menü butonunun yerini alır */}
@@ -1968,10 +1968,11 @@ function App() {
           </div>
 
           {/* Son Aktiviteler — oda kurulma/silinme akışı */}
-          <ActivityFeed rooms={rooms} />
+          {/* Sade modda Son Aktiviteler ve Notlar gizlenir */}
+          {!settings.simpleMode && <ActivityFeed rooms={rooms} />}
 
           {/* Notlar — kısa not ve tarihli oylama akışı; kalan yüksekliği doldurur */}
-          <NotesFeed username={username} userId={userId} className="flex-1 min-h-[160px]" />
+          {!settings.simpleMode && <NotesFeed username={username} userId={userId} className="flex-1 min-h-[160px]" />}
 
           {/* Sağ Alt Bölme — Sosyal İkonlar */}
           <motion.div initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.2, type: 'spring', stiffness: 260, damping: 28 }}
@@ -1996,7 +1997,7 @@ function App() {
 
       {/* Removed external MADE BY EFECAN */}
       {/* Notlar (yalnızca mobil) — oda listesinin altında, sosyal ikonların üstünde */}
-      {authState === 'rooms' && (
+      {authState === 'rooms' && !settings.simpleMode && (
         <div className="md:hidden relative z-10 w-full max-w-[400px] mt-4">
           <NotesFeed username={username} userId={userId} className="max-h-[75vh]" />
         </div>

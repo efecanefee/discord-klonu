@@ -38,6 +38,10 @@ import { applySinkId } from '../utils/audioOutput';
 import { voiceControls, useVoiceControls } from '../utils/voiceControls';
 import { parseMentions, containsMention, getActiveMentionQuery } from '../utils/mentions';
 import { renderMarkdown } from '../utils/markdown';
+import { useRoomExtras } from '../hooks/useRoomExtras';
+import { useSlowMode } from '../hooks/useSlowMode';
+import { withCustomEmojis } from '../utils/customEmoji';
+import { MAX_UPLOAD_BYTES, MAX_UPLOAD_LABEL } from '../utils/uploadLimits';
 import { useChatPrefs, isMuted as isChatMuted, isBlockedUsername, roomMuteKey } from '../utils/chatPrefs';
 import MuteMenuButton from './MuteMenuButton';
 import SavedMessagesButton from './SavedMessagesButton';
@@ -240,6 +244,18 @@ const ChatRoom: React.FC<ChatRoomProps> = ({ username, avatarId = 'default', roo
     const canManageRoom = roleRank(myRole) >= 1; // owner veya moderator
     const sortedUsers = [...usersInRoom].sort(sortByRole);
     const [showRoomSettings, setShowRoomSettings] = useState(false);
+    // Sunucu emojileri + yavaş mod (sistem odalarında boş/kapalı)
+    const roomExtras = useRoomExtras(roomDbId);
+    // Sunucu geri çevirdiyse son gönderdiğim (henüz onaylanmamış) mesajı kaldır
+    const slowMode = useSlowMode(roomExtras.effectiveSlowMode, roomId, () => {
+        setMessages(prev => {
+            for (let i = prev.length - 1; i >= 0; i--) {
+                if (prev[i].username === username && prev[i].type === 'message' && !prev[i].serverId)
+                    return [...prev.slice(0, i), ...prev.slice(i + 1)];
+            }
+            return prev;
+        });
+    });
 
     const handleSetModerator = async (uId: string, make: boolean) => {
         setPopoverUserConnId(null);
@@ -361,6 +377,11 @@ const ChatRoom: React.FC<ChatRoomProps> = ({ username, avatarId = 'default', roo
         soundboardVolumeRef.current = settings.soundboardVolume;
         if (soundboardAudioRef.current) soundboardAudioRef.current.volume = Math.min(1, masterVolume * settings.soundboardVolume);
     }, [settings.soundboardVolume, masterVolume]);
+    // Giriş sesi: odaya girince soundboard'dan seçilen ses bir kez herkese çalar.
+    // Yalnızca soundboard yayınını (PlaySound) kullanır, ses bağlantısına dokunmaz.
+    const entrySoundRef = useRef({ url: settings.entrySoundUrl, name: settings.entrySoundName });
+    useEffect(() => { entrySoundRef.current = { url: settings.entrySoundUrl, name: settings.entrySoundName }; }, [settings.entrySoundUrl, settings.entrySoundName]);
+    const entrySoundPlayedRef = useRef(false);
     // Sağırken çalan soundboard sesi de duyulmasın
     useEffect(() => {
         if (soundboardAudioRef.current) soundboardAudioRef.current.muted = deafened;
@@ -429,9 +450,10 @@ const ChatRoom: React.FC<ChatRoomProps> = ({ username, avatarId = 'default', roo
             if (!isMounted) return;
             if (u === username) {
                 // Optimistic mesajın pending'ini kaldır, serverId'sini güncelle
+                // Kelime filtresi kelimeleri • ile örtebilir (uzunluk aynı kalır)
                 setMessages(prev => prev.map(msg =>
-                    msg.pending && msg.username === username && msg.text === m
-                        ? { ...msg, serverId: serverId || undefined, timestamp, pending: false }
+                    msg.pending && msg.username === username && (msg.text === m || (msg.text.length === m.length && m.includes('•')))
+                        ? { ...msg, text: m, serverId: serverId || undefined, timestamp, pending: false }
                         : msg
                 ));
                 return;
@@ -465,6 +487,13 @@ const ChatRoom: React.FC<ChatRoomProps> = ({ username, avatarId = 'default', roo
 
         const handleRoomHistory = (history: { id: number; username: string; avatarId: string; text: string; timestamp: number; isEdited?: boolean; fileUrl?: string; fileName?: string; replyToId?: number; reactions?: ReactionGroup[] | null }[]) => {
             if (!isMounted) return;
+            // Oda geçmişi JoinRoom'un sonunda gelir: artık odadayız, giriş sesi çalınabilir.
+            // Yeniden bağlanmada tekrar çalmasın diye oda başına bir kez.
+            const entry = entrySoundRef.current;
+            if (roomId === 'Ana Salon' && entry.url && !entrySoundPlayedRef.current) {
+                entrySoundPlayedRef.current = true;
+                signalrService.playSound(roomId, entry.url, `${entry.name || 'ses'} (giriş sesi)`);
+            }
             // "Yeni Mesajlar" ayracı: son okunandan yeni İLK yabancı mesaj —
             // bir kez hesaplanır, canlı mesajlarla kaymaz.
             const lastRead = getLastRead(roomId);
@@ -825,6 +854,8 @@ const ChatRoom: React.FC<ChatRoomProps> = ({ username, avatarId = 'default', roo
     // override: kutudaki metin yerine gönderilecek içerik (ör. seçilen GIF linki)
     const handleSendMessage = (e?: React.FormEvent, override?: string) => {
         e?.preventDefault();
+        if (!(override ?? messageInput).trim() && !pastedImage.file) return;
+        if (!slowMode.tryConsume()) return;
         if (override === undefined) {
             const pasted = pastedImage.take();
             if (pasted) handleFileUpload(pasted);
@@ -864,8 +895,8 @@ const ChatRoom: React.FC<ChatRoomProps> = ({ username, avatarId = 'default', roo
 
     // Dosya yükleme
     const handleFileUpload = useCallback(async (file: File) => {
-        if (file.size > 10 * 1024 * 1024) {
-            alert('Dosya boyutu 10MB\'ı geçemez.');
+        if (file.size > MAX_UPLOAD_BYTES) {
+            alert(`Dosya boyutu ${MAX_UPLOAD_LABEL}'ı geçemez.`);
             return;
         }
         setIsUploading(true);
@@ -921,13 +952,13 @@ const ChatRoom: React.FC<ChatRoomProps> = ({ username, avatarId = 'default', roo
         e.preventDefault();
         setIsDragging(false);
         const files = Array.from(e.dataTransfer.files);
-        if (files.length > 0) handleFileUpload(files[0]);
-    }, [handleFileUpload]);
+        if (files.length > 0 && slowMode.tryConsume()) handleFileUpload(files[0]);
+    }, [handleFileUpload, slowMode]);
     const handleFileInputChange = useCallback((e: React.ChangeEvent<HTMLInputElement>) => {
         const file = e.target.files?.[0];
-        if (file) handleFileUpload(file);
+        if (file && slowMode.tryConsume()) handleFileUpload(file);
         e.target.value = '';
-    }, [handleFileUpload]);
+    }, [handleFileUpload, slowMode]);
 
     // Mesaj düzenleme
     const handleStartEdit = useCallback((msg: Message) => {
@@ -1142,6 +1173,9 @@ const ChatRoom: React.FC<ChatRoomProps> = ({ username, avatarId = 'default', roo
         return textParts.length > 0 ? textParts : plainText;
     };
 
+    // Bağlantı/mention renderer'ı + sunucu emojileri (:ad:)
+    const emojiLeaf = withCustomEmojis(renderTextWithLinks, roomExtras.emojiMap);
+
     // Kod bloğu renderer — `kod` veya ```kod``` formatını parse eder
     const renderMessageText = (text: string) => {
         // Çok satırlı kod bloğu: ```...```
@@ -1169,7 +1203,7 @@ const ChatRoom: React.FC<ChatRoomProps> = ({ username, avatarId = 'default', roo
 
         segments.forEach((seg, i) => {
             if (seg.start > lastIndex) {
-                parts.push(<React.Fragment key={`text${i}`}>{renderMarkdown(text.slice(lastIndex, seg.start), `txt_${i}`, renderTextWithLinks)}</React.Fragment>);
+                parts.push(<React.Fragment key={`text${i}`}>{renderMarkdown(text.slice(lastIndex, seg.start), `txt_${i}`, emojiLeaf)}</React.Fragment>);
             }
             if (seg.inline) {
                 parts.push(
@@ -1201,7 +1235,7 @@ const ChatRoom: React.FC<ChatRoomProps> = ({ username, avatarId = 'default', roo
         });
 
         if (lastIndex < text.length) {
-            parts.push(<React.Fragment key="last">{renderMarkdown(text.slice(lastIndex), 'last', renderTextWithLinks)}</React.Fragment>);
+            parts.push(<React.Fragment key="last">{renderMarkdown(text.slice(lastIndex), 'last', emojiLeaf)}</React.Fragment>);
         }
 
         return parts.length > 0 ? parts : text;
@@ -1221,7 +1255,7 @@ const ChatRoom: React.FC<ChatRoomProps> = ({ username, avatarId = 'default', roo
                             <FileText size={40} className="text-primary-main animate-bounce" />
                         </div>
                         <h2 className="text-3xl font-bold">Dosyaları Buraya Bırak</h2>
-                        <p className="text-white/70">10MB'a kadar resim veya belge yükleyebilirsin</p>
+                        <p className="text-white/70">{MAX_UPLOAD_LABEL}'a kadar resim veya belge yükleyebilirsin</p>
                     </div>
                 </div>
             )}
@@ -1406,8 +1440,8 @@ const ChatRoom: React.FC<ChatRoomProps> = ({ username, avatarId = 'default', roo
                                 names={new Map(usersInRoom.map(u => [u.connectionId, u.username]))} />
                         </span>
 
-                        {/* Oda ayarları — sadece kurucu */}
-                        {myRole === 'owner' && (
+                        {/* Oda ayarları — kurucu ve moderatörler (açıklama yalnızca kurucuda) */}
+                        {roomDbId > 0 && canManageRoom && (
                             <button onClick={() => setShowRoomSettings(true)} title="Oda ayarları"
                                 className="flex items-center gap-2 px-3 py-2.5 bg-bg-base hover:bg-primary-main/10 text-text-muted hover:text-primary-main border border-border-main hover:border-primary-main/30 rounded-xl text-sm font-semibold transition-colors cursor-pointer">
                                 <Settings size={17} />
@@ -1439,6 +1473,8 @@ const ChatRoom: React.FC<ChatRoomProps> = ({ username, avatarId = 'default', roo
                             roomDbId={roomDbId}
                             roomName={roomId}
                             initialDescription={roomDescription}
+                            isOwner={myRole === 'owner'}
+                            onEmojisChanged={roomExtras.reloadEmojis}
                             onClose={() => setShowRoomSettings(false)}
                         />
                     )}
@@ -1739,15 +1775,15 @@ const ChatRoom: React.FC<ChatRoomProps> = ({ username, avatarId = 'default', roo
                                         <input type="file" ref={fileInputRef} className="hidden" onChange={handleFileInputChange} />
                                         <input type="text" value={messageInput} onChange={handleInputChange}
                                             onKeyDown={handleInputKeyDown} onPaste={pastedImage.onPaste} onBlur={() => setMentionQuery(null)}
-                                            placeholder={isUploading ? "Yükleniyor..." : "Mesaj yaz..."} disabled={isUploading}
+                                            placeholder={isUploading ? "Yükleniyor..." : slowMode.secondsLeft > 0 ? `Yavaş mod: ${slowMode.secondsLeft} sn` : "Mesaj yaz..."} disabled={isUploading}
                                             className="flex-1 bg-bg-surface border border-border-main rounded-xl px-3 py-3 text-[14px] text-text-main placeholder:text-text-muted focus:outline-none focus:border-primary-main" autoFocus />
-                                        <button type="button" onClick={handleSendMessage} disabled={(!messageInput.trim() && !pastedImage.file) || isUploading}
+                                        <button type="button" onClick={handleSendMessage} disabled={(!messageInput.trim() && !pastedImage.file) || isUploading || slowMode.secondsLeft > 0}
                                             className="p-3 rounded-xl bg-[linear-gradient(135deg,var(--color-primary-main),var(--accent-fill-end))] text-white disabled:opacity-50 transition-all active:scale-95 cursor-pointer ml-1 min-w-[44px] min-h-[44px] flex items-center justify-center shadow-md">
                                             <Send size={18} />
                                         </button>
                                     </div>
                                 </form>
-                                <EmojiPicker isOpen={showEmojiPicker} onClose={() => setShowEmojiPicker(false)} onEmojiSelect={handleEmojiSelect} />
+                                <EmojiPicker isOpen={showEmojiPicker} onClose={() => setShowEmojiPicker(false)} onEmojiSelect={handleEmojiSelect} customEmojis={roomExtras.emojis} />
                                 <GifPicker isOpen={showGifPicker} onClose={() => setShowGifPicker(false)} onSelect={g => handleSendMessage(undefined, g.url)} />
                             </div>
                         </motion.div>
@@ -1960,17 +1996,17 @@ const ChatRoom: React.FC<ChatRoomProps> = ({ username, avatarId = 'default', roo
                                 
                                     <input type="text" value={messageInput} onChange={handleInputChange}
                                         onKeyDown={handleInputKeyDown} onPaste={pastedImage.onPaste} onBlur={() => setMentionQuery(null)}
-                                        placeholder={isUploading ? "Dosya yükleniyor..." : "Sohbete mesajını yaz..."} disabled={isUploading}
+                                        placeholder={isUploading ? "Dosya yükleniyor..." : slowMode.secondsLeft > 0 ? `Yavaş mod: ${slowMode.secondsLeft} sn bekle` : "Sohbete mesajını yaz..."} disabled={isUploading}
                                         className="w-full bg-transparent px-3 py-2.5 placeholder:text-text-muted text-text-main focus:outline-none text-[15px] flex-1" autoFocus />
                                 
-                                    <button type="submit" disabled={(!messageInput.trim() && !pastedImage.file) || isUploading}
+                                    <button type="submit" disabled={(!messageInput.trim() && !pastedImage.file) || isUploading || slowMode.secondsLeft > 0}
                                         className="flex items-center justify-center px-3 sm:px-4 py-2.5 mr-0.5 rounded-xl bg-[linear-gradient(135deg,var(--color-primary-main),var(--accent-fill-end))] text-white font-semibold disabled:opacity-50 transition-all hover:brightness-110 active:scale-[0.97] shadow-sm cursor-pointer min-w-[44px] min-h-[44px]">
                                         <Send size={18} className="mr-0 sm:mr-2" />
                                         <span className="hidden sm:inline">Gönder</span>
                                     </button>
                                 </form>
                                 <div className="absolute bottom-full mb-2 left-0 z-50">
-                                    <EmojiPicker isOpen={showEmojiPicker} onClose={() => setShowEmojiPicker(false)} onEmojiSelect={handleEmojiSelect} />
+                                    <EmojiPicker isOpen={showEmojiPicker} onClose={() => setShowEmojiPicker(false)} onEmojiSelect={handleEmojiSelect} customEmojis={roomExtras.emojis} />
                                     <GifPicker isOpen={showGifPicker} onClose={() => setShowGifPicker(false)} onSelect={g => handleSendMessage(undefined, g.url)} />
                                 </div>
                                 {mentionQuery !== null && (
