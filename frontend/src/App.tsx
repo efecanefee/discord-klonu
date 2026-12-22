@@ -20,6 +20,7 @@ import { notify } from './utils/browserNotifications';
 import { resyncWebPush, disableWebPush } from './utils/webPush';
 import { onUpdateReady, applyUpdate } from './utils/swUpdate';
 import ConnectionStatusBanner from './components/ConnectionStatusBanner';
+import MicWarning from './components/MicWarning';
 import { Lock, Mail, MessageSquare, Plus, User, X, Sparkles, Github, Linkedin, Instagram, ChevronDown, Mic, MicOff, Clapperboard, Zap, Server, MonitorUp, Headphones, HeadphoneOff, Settings, Search, Trash2, AlertTriangle, Eye, EyeOff, Pin, BellOff } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { spring, modalMotion, overlayMotion, staggerParent, staggerItem } from './utils/motion';
@@ -1006,6 +1007,7 @@ function App() {
         {roomTree}
         {swUpdateToast}
         <ConnectionStatusBanner />
+        <MicWarning />
         {/* Oda içinden erişilebilen modallar */}
         <ProfileModal
           isOpen={isProfileModalOpen}
@@ -1040,6 +1042,7 @@ function App() {
         {voicePill}
         {swUpdateToast}
         <ConnectionStatusBanner />
+        <MicWarning />
       </>
     );
   }
@@ -1056,6 +1059,7 @@ function App() {
     {voicePill}
     {swUpdateToast}
     <ConnectionStatusBanner />
+    <MicWarning />
     <div className={`relative h-dvh md:h-auto min-h-screen flex flex-col items-center justify-start md:justify-center overflow-x-hidden overflow-y-auto pt-[max(1.5rem,env(safe-area-inset-top))] md:pt-6 ${authState === 'rooms' ? 'pb-[calc(7.5rem+env(safe-area-inset-bottom))]' : 'pb-[max(1.5rem,env(safe-area-inset-bottom))]'} md:pb-6 px-4 md:px-6 font-sans bg-bg-base`}>
 
       {/* Arka plan: lav lambasi + suzulen isik kureleri (index.css) */}

@@ -1085,6 +1085,88 @@ namespace DiscordClone.Api.Hubs
                 .ToListAsync();
         }
 
+        // Mesaj arama: metin, kişi, tarih aralığı ve ek türüne göre. İlk sohbet geçmişi yalnızca
+        // son 50 mesajı getirdiği için arama veritabanında (7 günlük saklama süresinin tamamında)
+        // yapılır. Sabitlenmişler gibi yalnızca o odaya katılmış bağlantı arayabilir.
+        public async Task<List<SearchMessageDto>> SearchMessages(string roomId, MessageSearchRequest req)
+        {
+            if (!_userConnections.TryGetValue(Context.ConnectionId, out var currentRoom) || currentRoom != roomId)
+                return new List<SearchMessageDto>();
+            req ??= new MessageSearchRequest();
+
+            var term = (req.Query ?? "").Trim();
+            if (term.Length > 100) term = term[..100];
+            var from = (req.From ?? "").Trim();
+            if (from.Length > 50) from = from[..50];
+            var has = (req.Has ?? "").Trim().ToLowerInvariant();
+            if (term.Length == 0 && from.Length == 0 && has.Length == 0 && req.After == null && req.Before == null)
+                return new List<SearchMessageDto>();
+
+            var q = _db.Messages.AsNoTracking().Where(m => m.RoomId == roomId && !m.IsDeleted);
+            if (term.Length > 0)
+            {
+                var pattern = "%" + EscapeLike(term) + "%";
+                q = q.Where(m => EF.Functions.ILike(m.Text, pattern) || (m.FileName != null && EF.Functions.ILike(m.FileName, pattern)));
+            }
+            if (from.Length > 0)
+            {
+                var fromPattern = EscapeLike(from);
+                q = q.Where(m => EF.Functions.ILike(m.Username, fromPattern));
+            }
+            if (req.After != null) q = q.Where(m => m.Timestamp >= req.After);
+            if (req.Before != null) q = q.Where(m => m.Timestamp < req.Before);
+            q = has switch
+            {
+                "file" => q.Where(m => m.FileUrl != null),
+                "image" => q.Where(m => m.FileUrl != null && m.FileName != null &&
+                    (EF.Functions.ILike(m.FileName, "%.png") || EF.Functions.ILike(m.FileName, "%.jpg") || EF.Functions.ILike(m.FileName, "%.jpeg")
+                     || EF.Functions.ILike(m.FileName, "%.gif") || EF.Functions.ILike(m.FileName, "%.webp"))),
+                "link" => q.Where(m => EF.Functions.ILike(m.Text, "%http://%") || EF.Functions.ILike(m.Text, "%https://%")),
+                _ => q,
+            };
+
+            return await q
+                .OrderByDescending(m => m.Timestamp)
+                .Take(MaxSearchResults)
+                .Select(m => new SearchMessageDto
+                {
+                    Id = m.Id,
+                    Username = m.Username,
+                    AvatarId = m.AvatarId,
+                    Text = m.Text,
+                    Timestamp = m.Timestamp,
+                    FileUrl = m.FileUrl,
+                    FileName = m.FileName,
+                })
+                .ToListAsync();
+        }
+
+        private const int MaxSearchResults = 50;
+
+        private static string EscapeLike(string s) =>
+            s.Replace("\\", "\\\\").Replace("%", "\\%").Replace("_", "\\_");
+
+        public class MessageSearchRequest
+        {
+            public string? Query { get; set; }
+            public string? From { get; set; }
+            public long? After { get; set; }
+            public long? Before { get; set; }
+            // "file" | "image" | "link" | boş
+            public string? Has { get; set; }
+        }
+
+        public class SearchMessageDto
+        {
+            public long Id { get; set; }
+            public string Username { get; set; } = string.Empty;
+            public string AvatarId { get; set; } = "default";
+            public string Text { get; set; } = string.Empty;
+            public long Timestamp { get; set; }
+            public string? FileUrl { get; set; }
+            public string? FileName { get; set; }
+        }
+
         public class PinnedMessageDto
         {
             public long Id { get; set; }

@@ -1,12 +1,13 @@
-import React, { useState, useEffect, useRef, useCallback } from 'react';
+import React, { useState, useEffect, useRef, useCallback, useMemo } from 'react';
 import signalrService from '../services/signalrService';
 import { usePinnedMessages } from '../hooks/usePinnedMessages';
+import MessageSearchButton, { type MessageSearchFilters } from './MessageSearchButton';
 import PinnedMessagesButton from './PinnedMessagesButton';
 import PingBadge, { SignalBars } from './PingBadge';
 import SpeakingBars from './SpeakingBars';
 import { usePeerPings, useServerPing } from '../hooks/usePing';
 import { useAudioNotifications } from '../hooks/useAudioNotifications';
-import { LogOut, Send, Search, X, Code, Smile, Paperclip, Pencil, FileText, Reply, Users, Hash, Info, Settings, Volume2, Plus, Trash2, Mic, MicOff, PhoneOff, DoorOpen, Link2, Check, Pin, Headphones, HeadphoneOff, Clock } from 'lucide-react';
+import { LogOut, Send, X, Code, Smile, Paperclip, Pencil, FileText, Reply, Users, Hash, Info, Settings, Volume2, Plus, Trash2, Mic, MicOff, PhoneOff, DoorOpen, Link2, Check, Pin, Headphones, HeadphoneOff, Clock } from 'lucide-react';
 import PastedImagePreview from './PastedImagePreview';
 import { usePastedImage } from '../hooks/usePastedImage';
 import { motion, AnimatePresence } from 'framer-motion';
@@ -297,8 +298,6 @@ const TextChatRoom: React.FC<TextChatRoomProps> = ({ username, avatarId = 'defau
     const voiceChannels = channels.filter(c => c.type === 'voice');
 
     const [messageInput, setMessageInput] = useState('');
-    const [searchQuery, setSearchQuery] = useState('');
-    const [showSearch, setShowSearch] = useState(false);
     // Mobilde kanal ve üye panelleri kayan çekmecelerde açılır (masaüstünde sabit yan panel).
     const [showMobileChannels, setShowMobileChannels] = useState(false);
     const [showMobileMembers, setShowMobileMembers] = useState(false);
@@ -789,19 +788,14 @@ const TextChatRoom: React.FC<TextChatRoomProps> = ({ username, avatarId = 'defau
         setMessageInput(prev => prev + emoji);
     }, []);
 
-    // Mesaj filtresi (search)
-    const filteredMessages = searchQuery.trim()
-        ? messages.filter(m => m.type === 'message' && m.text.toLowerCase().includes(searchQuery.toLowerCase()))
-        : messages;
-
-    const visibleMessages = filteredMessages.slice(-displayCount);
+    const visibleMessages = messages.slice(-displayCount);
 
     // Sohbet en son mesajdan açılır ve alttayken altta kalır; üste yaklaşınca eski mesajlar yüklenir
     const loadOlderMessages = useCallback(() => setDisplayCount(prev => prev + 30), []);
     const lastVisible = visibleMessages[visibleMessages.length - 1];
     const { onScroll: handleChatScroll, scrollToBottom } = useStickToBottom(chatScrollRef, {
         contentKey: `${visibleMessages.length}:${lastVisible?.id}:${lastVisible?.pending}:${displayCount}:${typingUsers.size}`,
-        resetKey: `${activeChannelKey}:${searchQuery.trim() !== ''}`,
+        resetKey: activeChannelKey,
         onReachTop: loadOlderMessages,
     });
 
@@ -819,15 +813,36 @@ const TextChatRoom: React.FC<TextChatRoomProps> = ({ username, avatarId = 'defau
     const { pins, pinnedIds, togglePin } = usePinnedMessages(activeChannelKey);
     const memberRole = myRole || allMembers.find(m => m.userId === myUserId)?.role;
     const canPin = roomInfo?.createdBy === 'system' || roleRank(memberRole) >= 1;
-    const jumpToMessage = (serverId: number) => {
-        const target = messages.find(m => m.serverId === serverId);
-        const el = target && document.getElementById(`text-msg-${target.id}`);
-        if (!el) return;
-        el.scrollIntoView({ behavior: 'smooth', block: 'center' });
-        el.classList.remove('msg-flash');
-        void el.offsetWidth; // animasyonu yeniden başlat
-        el.classList.add('msg-flash');
+    // Mesaja kaydır. Yüklü ama sayfalama yüzünden görünmeyen mesajda önce görünür alanı genişletir.
+    // Mesaj sohbette hiç yüklü değilse (eski mesaj) false döner.
+    const jumpToMessage = (serverId: number): boolean => {
+        const idx = messages.findIndex(m => m.serverId === serverId);
+        if (idx === -1) return false;
+        const target = messages[idx];
+        const needed = messages.length - idx;
+        const flash = () => {
+            const el = document.getElementById(`text-msg-${target.id}`);
+            if (!el) return;
+            el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+            el.classList.remove('msg-flash');
+            void el.offsetWidth; // animasyonu yeniden başlat
+            el.classList.add('msg-flash');
+        };
+        if (needed > displayCount) { setDisplayCount(needed + 5); setTimeout(flash, 80); }
+        else flash();
+        return true;
     };
+    // Arama: veritabanında, aktif kanalın tüm (7 günlük) mesajlarında
+    const searchChannelMessages = useCallback((f: MessageSearchFilters) =>
+        signalrService.searchMessages(activeChannelKey, { query: f.query || undefined, from: f.from || undefined, after: f.after, before: f.before, has: f.has || undefined }),
+    [activeChannelKey]);
+    const searchPeople = useMemo(() => {
+        const names = new Set<string>();
+        allMembers.forEach(m => names.add(m.username));
+        usersInRoom.forEach(u => names.add(u.username));
+        messages.forEach(m => { if (m.type === 'message' && m.username) names.add(m.username); });
+        return Array.from(names).sort((a, b) => a.localeCompare(b, 'tr')).map(n => ({ value: n, label: n === username ? `${n} (sen)` : n }));
+    }, [allMembers, usersInRoom, messages, username]);
 
     const formatTime = (ts: number) => new Date(ts).toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit' });
 
@@ -1009,19 +1024,8 @@ const TextChatRoom: React.FC<TextChatRoomProps> = ({ username, avatarId = 'defau
                             onUnpin={togglePin} onJump={jumpToMessage} />
 
                         {/* Arama */}
-                        <div className="relative flex items-center">
-                            <AnimatePresence>
-                                {showSearch && (
-                                    <motion.input initial={{ width: 0, opacity: 0 }} animate={{ width: 180, opacity: 1 }} exit={{ width: 0, opacity: 0 }}
-                                        value={searchQuery} onChange={e => setSearchQuery(e.target.value)} placeholder="Mesajlarda ara..."
-                                        className="bg-bg-base border border-border-main rounded-xl px-3 py-2 text-sm text-text-main placeholder:text-text-muted focus:outline-none focus:border-primary-main mr-2" autoFocus />
-                                )}
-                            </AnimatePresence>
-                            <button onClick={() => { setShowSearch(p => !p); setSearchQuery(''); }}
-                                className="flex items-center justify-center p-2.5 rounded-xl border bg-bg-base border-border-main text-text-muted hover:text-primary-main hover:border-primary-main/40 transition-colors cursor-pointer">
-                                {showSearch ? <X size={18} /> : <Search size={18} />}
-                            </button>
-                        </div>
+                        <MessageSearchButton search={searchChannelMessages} people={searchPeople} myUsername={username}
+                            onJump={jumpToMessage} resetKey={activeChannelKey} />
 
                         {/* Davet linkini kopyala */}
                         {roomInfo?.roomCode && (
@@ -1237,7 +1241,7 @@ const TextChatRoom: React.FC<TextChatRoomProps> = ({ username, avatarId = 'defau
                     {/* Chat alanı */}
                     <motion.div variants={itemVariants} className="flex-1 flex flex-col overflow-hidden bg-bg-card border border-border-main rounded-2xl shadow-card min-w-0">
                         <div ref={chatScrollRef} onScroll={handleChatScroll} className="relative flex-1 overflow-y-auto p-5 sm:p-6 custom-scrollbar">
-                            {visibleMessages.length === 0 && !searchQuery && (
+                            {visibleMessages.length === 0 && (
                                 <div className="absolute inset-0 flex items-center justify-center flex-col gap-4 pointer-events-none">
                                     <div className="p-4 bg-bg-surface rounded-2xl border border-border-main shadow-sm"><Send size={32} className="text-text-muted" /></div>
                                     <span className="text-text-muted font-medium text-sm">İlk mesajı sen gönder...</span>

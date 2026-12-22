@@ -5,6 +5,7 @@ import { getRtcConfig } from '../config/webrtc';
 import { createNoiseGate, type NoiseGate } from '../utils/noiseGate';
 import { playConnectionLostSound } from '../utils/sound';
 import { createSerialQueue, isPolite, watchPeerHealth } from '../utils/rtcRecovery';
+import { openMicWithFallback, setActiveMic } from '../utils/micDevice';
 
 // Kopan bir peer icin ust uste en fazla kac ICE restart denenir
 const MAX_ICE_RESTARTS = 3;
@@ -107,16 +108,8 @@ export function useWebRTC() {
     const openMicStream = useCallback(async (deviceId?: string) => {
         const wanted = deviceId ?? selectedMicId;
         try {
-            const constraints: MediaStreamConstraints = {
-                audio: {
-                    ...(wanted && wanted !== 'default' ? { deviceId: { exact: wanted } } : {}),
-                    noiseSuppression: noiseSuppression ? { ideal: true } : { ideal: false },
-                    echoCancellation: noiseSuppression ? { ideal: true } : { ideal: false },
-                    autoGainControl: noiseSuppression ? { ideal: true } : { ideal: false }
-                },
-                video: false
-            };
-            const raw = await navigator.mediaDevices.getUserMedia(constraints);
+            // Kayitli mikrofon artik yoksa varsayilan mikrofona duser (kullanici uyarilir)
+            const raw = await openMicWithFallback(wanted, { noiseSuppression });
             const gate = createNoiseGate(raw, gateSettingsRef.current);
             return { raw, processed: gate.stream, gate };
         } catch (e) {
@@ -665,6 +658,7 @@ export function useWebRTC() {
             }
             if (opened) {
                 rawStreamRef.current = opened.raw;
+                setActiveMic(opened.raw);
                 gateRef.current = opened.gate;
                 streamRef.current = opened.processed;
                 setLocalStream(opened.processed);
@@ -688,6 +682,7 @@ export function useWebRTC() {
             // Ham stream ayrica durdurulmali — mikrofon isigi ancak boyle soner.
             rawStreamRef.current?.getTracks().forEach(t => t.stop());
             rawStreamRef.current = null;
+            setActiveMic(null);
             videoStreamRef.current?.getTracks().forEach(t => t.stop());
             screenStreamRef.current?.getTracks().forEach(t => t.stop());
             releaseScreenAudio();
@@ -755,6 +750,7 @@ export function useWebRTC() {
             gateRef.current = opened.gate;
             streamRef.current = opened.processed;
             rawStreamRef.current = opened.raw;
+            setActiveMic(opened.raw);
             setLocalStream(opened.processed);
             setIsMuted(!wasEnabled);
         })();
