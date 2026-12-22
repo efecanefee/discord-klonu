@@ -35,8 +35,15 @@ namespace DiscordClone.Api.Controllers
                 return BadRequest($"Bu dosya türü desteklenmiyor: {ext}");
 
             var uniqueName = $"{Guid.NewGuid():N}{ext}";
-            var url = await _storage.SaveAsync(file, uniqueName, Request);
-            return Ok(new { url, fileName = file.FileName });
+            try
+            {
+                var url = await _storage.SaveAsync(file, uniqueName, Request);
+                return Ok(new { url, fileName = file.FileName });
+            }
+            catch (FileStorageException ex)
+            {
+                return StatusCode(ex.StatusCode, ex.Message);
+            }
         }
     }
 }

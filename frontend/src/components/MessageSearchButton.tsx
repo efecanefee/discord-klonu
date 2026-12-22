@@ -4,6 +4,8 @@ import { motion, AnimatePresence } from 'framer-motion';
 import { Search, X, CornerDownRight, FileText, Image as ImageIcon, Link2, Loader2 } from 'lucide-react';
 import { popoverMotion } from '../utils/motion';
 import { renderAvatar } from '../constants/avatars';
+import CustomEmojiImg from './CustomEmojiImg';
+import type { EmojiMap } from '../utils/customEmoji';
 
 export type SearchHas = '' | 'file' | 'image' | 'link';
 
@@ -36,6 +38,8 @@ interface MessageSearchButtonProps {
     iconSize?: number;
     // Kanal/sohbet değişince panel sıfırlansın
     resetKey?: string;
+    // Sunucu emojileri: sonuçlardaki :ad: yazısı resim olarak gösterilir
+    emojiMap?: EmojiMap;
 }
 
 const PANEL_WIDTH = 380;
@@ -93,6 +97,25 @@ const highlight = (text: string, term: string): React.ReactNode => {
     return parts;
 };
 
+// Sonuç metni: sunucu emojilerini resim olarak, aranan kelimeyi vurgulu gösterir
+const EMOJI_TOKEN = /:([a-z0-9_]{2,32}):/g;
+const renderResultText = (text: string, term: string, emojiMap?: EmojiMap): React.ReactNode => {
+    if (!emojiMap || emojiMap.size === 0 || !text.includes(':')) return highlight(text, term);
+    const out: React.ReactNode[] = [];
+    let last = 0;
+    for (const m of text.matchAll(EMOJI_TOKEN)) {
+        const emoji = emojiMap.get(m[1]);
+        if (!emoji) continue;
+        const start = m.index!;
+        if (start > last) out.push(<React.Fragment key={`t${last}`}>{highlight(text.slice(last, start), term)}</React.Fragment>);
+        out.push(<CustomEmojiImg key={`e${start}`} emoji={emoji} size={18} />);
+        last = start + m[0].length;
+    }
+    if (out.length === 0) return highlight(text, term);
+    if (last < text.length) out.push(<React.Fragment key={`t${last}`}>{highlight(text.slice(last), term)}</React.Fragment>);
+    return out;
+};
+
 const chip = (active: boolean) =>
     `flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-semibold border transition-colors cursor-pointer ${active
         ? 'bg-primary-main/15 border-primary-main/50 text-primary-main'
@@ -101,7 +124,7 @@ const chip = (active: boolean) =>
 const selectCls = 'bg-bg-base border border-border-main rounded-lg px-2 py-1.5 text-xs text-text-main focus:outline-none focus:border-primary-main cursor-pointer';
 
 // Başlıktaki 🔍 butonu ve açılan arama paneli: metin + kişi + tarih + dosya filtresi.
-const MessageSearchButton: React.FC<MessageSearchButtonProps> = ({ search, people, myUsername, onJump, className, iconSize = 18, resetKey }) => {
+const MessageSearchButton: React.FC<MessageSearchButtonProps> = ({ search, people, myUsername, onJump, className, iconSize = 18, resetKey, emojiMap }) => {
     const [open, setOpen] = useState(false);
     const buttonRef = useRef<HTMLButtonElement>(null);
     const [pos, setPos] = useState<{ top: number; left: number } | null>(null);
@@ -118,6 +141,7 @@ const MessageSearchButton: React.FC<MessageSearchButtonProps> = ({ search, peopl
     const [error, setError] = useState<string | null>(null);
     const [notLoadedId, setNotLoadedId] = useState<number | null>(null);
     const reqId = useRef(0);
+    const inputRef = useRef<HTMLInputElement>(null);
     const searchRef = useRef(search);
     searchRef.current = search;
 
@@ -143,6 +167,12 @@ const MessageSearchButton: React.FC<MessageSearchButtonProps> = ({ search, peopl
         window.addEventListener('resize', place);
         return () => window.removeEventListener('resize', place);
     }, [open]);
+
+    // Panel konumu hesaplanana kadar gizli durduğu için autoFocus işe yaramıyor;
+    // panel göründükten sonra arama kutusuna odaklan
+    useEffect(() => {
+        if (open && pos) inputRef.current?.focus();
+    }, [open, pos]);
 
     const bounds = rangeToBounds(range, fromDay, toDay);
     const hasAnyFilter = query.trim() !== '' || from !== '' || has !== '' || bounds.after != null || bounds.before != null;
@@ -209,6 +239,7 @@ const MessageSearchButton: React.FC<MessageSearchButtonProps> = ({ search, peopl
                                     <div className="relative flex-1">
                                         <Search size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-text-muted pointer-events-none" />
                                         <input
+                                            ref={inputRef}
                                             value={query}
                                             onChange={e => setQuery(e.target.value)}
                                             onKeyDown={e => { if (e.key === 'Escape') setOpen(false); }}
@@ -303,7 +334,7 @@ const MessageSearchButton: React.FC<MessageSearchButtonProps> = ({ search, peopl
                                                             </a>
                                                         ) : null}
                                                         {showText && (
-                                                            <p className="mt-1.5 text-[13px] leading-snug text-text-main/90 whitespace-pre-wrap break-words line-clamp-4">{highlight(r.text, query)}</p>
+                                                            <p className="mt-1.5 text-[13px] leading-snug text-text-main/90 whitespace-pre-wrap break-words line-clamp-4">{renderResultText(r.text, query, emojiMap)}</p>
                                                         )}
                                                         {notLoadedId === r.id && (
                                                             <p className="mt-1.5 text-[11px] text-text-muted">Bu mesaj sohbette yüklü değil, içeriğini burada görebilirsin.</p>

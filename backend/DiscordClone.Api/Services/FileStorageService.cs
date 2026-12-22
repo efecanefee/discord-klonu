@@ -4,6 +4,15 @@ namespace DiscordClone.Api.Services
 {
     // Yüklenen dosyayı Supabase Storage'a (yapılandırılmışsa) ya da yerel diske yazar,
     // herkese açık URL'ini döner. Sohbet dosyaları ve sunucu emojileri aynı yolu kullanır.
+    // Kalıcı depolama (Supabase) dosyayı kabul etmediğinde fırlatılır. Eskiden bu durumda
+    // dosya sessizce Render'ın geçici diskine yazılıyordu: gönderen "yüklendi" görüyor ama
+    // bağlantı kırık açılıyor ve dosya yeniden başlatmada siliniyordu.
+    public class FileStorageException : Exception
+    {
+        public int StatusCode { get; }
+        public FileStorageException(string message, int statusCode) : base(message) { StatusCode = statusCode; }
+    }
+
     public interface IFileStorageService
     {
         Task<string> SaveAsync(IFormFile file, string uniqueName, HttpRequest request);
@@ -26,15 +35,11 @@ namespace DiscordClone.Api.Services
 
         public async Task<string> SaveAsync(IFormFile file, string uniqueName, HttpRequest request)
         {
-            // Supabase Storage yapılandırılmışsa oraya (kalıcı) yükle
+            // Supabase yapılandırılmışsa oraya (kalıcı) yükle; başarısızsa hata ver
             if (!string.IsNullOrEmpty(SupabaseUrl) && !string.IsNullOrEmpty(SupabaseKey))
-            {
-                var supabaseUrl = await UploadToSupabase(file, uniqueName);
-                if (supabaseUrl != null) return supabaseUrl;
-                // Supabase başarısız olursa local'e düş (aşağıda)
-            }
+                return await UploadToSupabase(file, uniqueName);
 
-            // Local disk (geçici — Render'da redeploy'da silinir)
+            // Local disk (yalnızca Supabase ayarlanmamışsa, ör. yerel geliştirme)
             var uploadsDir = Path.Combine(_env.ContentRootPath, "wwwroot", "uploads");
             Directory.CreateDirectory(uploadsDir);
             var filePath = Path.Combine(uploadsDir, uniqueName);
@@ -48,7 +53,7 @@ namespace DiscordClone.Api.Services
         }
 
         // Supabase Storage REST API'sine service_role anahtarıyla yükler, public URL döner
-        private async Task<string?> UploadToSupabase(IFormFile file, string uniqueName)
+        private async Task<string> UploadToSupabase(IFormFile file, string uniqueName)
         {
             try
             {
@@ -70,16 +75,22 @@ namespace DiscordClone.Api.Services
                 {
                     var err = await response.Content.ReadAsStringAsync();
                     Console.WriteLine($"[Upload] Supabase yükleme başarısız ({(int)response.StatusCode}): {err}");
-                    return null;
+                    var tooLarge = (int)response.StatusCode == 413
+                        || err.Contains("maximum allowed size", StringComparison.OrdinalIgnoreCase)
+                        || err.Contains("too large", StringComparison.OrdinalIgnoreCase);
+                    throw tooLarge
+                        ? new FileStorageException("Dosya depolama sınırını aşıyor, daha küçük bir dosya dene.", 413)
+                        : new FileStorageException("Dosya depolamaya yüklenemedi, biraz sonra tekrar dene.", 502);
                 }
 
                 // Public bucket için genel erişim URL'i
                 return $"{SupabaseUrl}/storage/v1/object/public/{SupabaseBucket}/{uniqueName}";
             }
+            catch (FileStorageException) { throw; }
             catch (Exception ex)
             {
                 Console.WriteLine($"[Upload] Supabase yükleme hatası: {ex.Message}");
-                return null;
+                throw new FileStorageException("Dosya depolamaya yüklenemedi, biraz sonra tekrar dene.", 502);
             }
         }
     }

@@ -8,6 +8,10 @@ using System.Text;
 using Resend;
 using Microsoft.Extensions.DependencyInjection;
 
+// Yerel yüklemeler wwwroot/uploads'a yazılır. Klasör açılışta yoksa statik dosya
+// sunucusu onu hiç görmüyor ve yüklenen dosyalar 404 veriyordu.
+Directory.CreateDirectory(Path.Combine(Directory.GetCurrentDirectory(), "wwwroot", "uploads"));
+
 var builder = WebApplication.CreateBuilder(args);
 
 builder.WebHost.UseUrls("http://0.0.0.0:" + (Environment.GetEnvironmentVariable("PORT") ?? "5098"));
