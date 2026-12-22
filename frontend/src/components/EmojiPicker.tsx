@@ -1,6 +1,8 @@
 import React, { useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { popoverMotion } from '../utils/motion';
+import type { RoomEmojiDto } from '../services/roomExtrasApi';
+import CustomEmojiImg from './CustomEmojiImg';
 
 const EMOJI_CATEGORIES: { label: string; emojis: string[] }[] = [
     {
@@ -42,11 +44,20 @@ interface EmojiPickerProps {
     onEmojiSelect: (emoji: string) => void;
     isOpen: boolean;
     onClose: () => void;
+    // Sunucuya özel emojiler: seçilince metne :ad: olarak eklenir
+    customEmojis?: RoomEmojiDto[];
 }
 
-const EmojiPicker: React.FC<EmojiPickerProps> = ({ onEmojiSelect, isOpen, onClose }) => {
-    const [activeCategory, setActiveCategory] = useState(0);
+// Sunucu emojileri sekmesinin indeksi
+const SERVER_TAB = -1;
+
+const EmojiPicker: React.FC<EmojiPickerProps> = ({ onEmojiSelect, isOpen, onClose, customEmojis = [] }) => {
+    const hasCustom = customEmojis.length > 0;
+    const [activeCategory, setActiveCategory] = useState(hasCustom ? SERVER_TAB : 0);
     const [searchQuery, setSearchQuery] = useState('');
+    const q = searchQuery.trim().toLowerCase().replace(/:/g, '');
+    const matchingCustom = q ? customEmojis.filter(e => e.name.includes(q)) : customEmojis;
+    const showCustom = hasCustom && (q ? matchingCustom.length > 0 : activeCategory === SERVER_TAB);
 
     const allEmojis = EMOJI_CATEGORIES.flatMap(c => c.emojis);
     const filteredEmojis = searchQuery
@@ -82,6 +93,17 @@ const EmojiPicker: React.FC<EmojiPickerProps> = ({ onEmojiSelect, isOpen, onClos
                         {/* Kategori tabları */}
                         {!searchQuery && (
                             <div className="flex gap-1 px-3 pb-2 overflow-x-auto scrollbar-hide">
+                                {hasCustom && (
+                                    <button
+                                        onClick={() => setActiveCategory(SERVER_TAB)}
+                                        className={`px-2 py-1 rounded-lg text-[11px] font-medium whitespace-nowrap transition-colors cursor-pointer ${activeCategory === SERVER_TAB
+                                            ? 'bg-primary-main/15 text-primary-main'
+                                            : 'text-text-muted hover:text-text-main hover:bg-bg-surface'
+                                            }`}
+                                    >
+                                        ⭐ Sunucu
+                                    </button>
+                                )}
                                 {EMOJI_CATEGORIES.map((cat, i) => (
                                     <button
                                         key={i}
@@ -99,6 +121,24 @@ const EmojiPicker: React.FC<EmojiPickerProps> = ({ onEmojiSelect, isOpen, onClos
 
                         {/* Emoji grid */}
                         <div className="px-2 pb-3 h-[200px] overflow-y-auto custom-scrollbar">
+                            {showCustom && (
+                                <div className={`grid grid-cols-8 gap-0.5 ${q ? 'mb-2 pb-2 border-b border-border-main' : ''}`}>
+                                    {matchingCustom.map(emoji => (
+                                        <button
+                                            key={`c${emoji.id}`}
+                                            onClick={() => {
+                                                onEmojiSelect(`:${emoji.name}:`);
+                                                onClose();
+                                            }}
+                                            title={`:${emoji.name}:`}
+                                            className="w-9 h-9 flex items-center justify-center rounded-lg hover:bg-bg-surface transition-colors cursor-pointer active:scale-90"
+                                        >
+                                            <CustomEmojiImg emoji={emoji} size={26} />
+                                        </button>
+                                    ))}
+                                </div>
+                            )}
+                            {(q || activeCategory !== SERVER_TAB) && (
                             <div className="grid grid-cols-8 gap-0.5">
                                 {(searchQuery ? allEmojis : filteredEmojis).map((emoji, i) => (
                                     <button
@@ -113,6 +153,7 @@ const EmojiPicker: React.FC<EmojiPickerProps> = ({ onEmojiSelect, isOpen, onClos
                                     </button>
                                 ))}
                             </div>
+                            )}
                         </div>
                     </motion.div>
                 </>

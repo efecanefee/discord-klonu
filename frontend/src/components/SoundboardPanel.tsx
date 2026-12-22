@@ -2,7 +2,7 @@ import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
   X, Upload, Trash2, Volume2, VolumeX, Loader2, Star, Store, LayoutGrid,
-  Search, Plus, Check, Play, Square, Globe, Lock, Flame, Sparkles, TrendingUp, FileAudio,
+  Search, Plus, Check, Play, Square, Globe, Lock, Flame, Sparkles, TrendingUp, FileAudio, DoorOpen,
 } from 'lucide-react';
 import { useSettings } from '../contexts/SettingsContext';
 import signalrService from '../services/signalrService';
@@ -167,6 +167,12 @@ const SoundboardPanel: React.FC<SoundboardPanelProps> = ({ isOpen, onClose, room
     setTimeout(() => setCooldown(false), 2000);
   };
 
+  // Giriş sesi: Ana Salon'a girince bu ses odadaki herkese bir kez çalar
+  const toggleEntrySound = (sound: Sound) => {
+    if (settings.entrySoundUrl === sound.url) updateSettings({ entrySoundUrl: '', entrySoundName: '' });
+    else updateSettings({ entrySoundUrl: sound.url, entrySoundName: sound.name });
+  };
+
   const togglePreview = (item: { id: number; url: string }) => {
     if (previewId === item.id) { stopPreview(); return; }
     previewRef.current?.pause();
@@ -259,6 +265,7 @@ const SoundboardPanel: React.FC<SoundboardPanelProps> = ({ isOpen, onClose, room
       const res = await fetch(`${apiBaseUrl}/api/sounds/${sound.id}`, { method: 'DELETE', headers: authHeaders() });
       if (!res.ok) throw new Error();
       setSounds(prev => prev.filter(s => s.id !== sound.id));
+      if (settings.entrySoundUrl === sound.url) updateSettings({ entrySoundUrl: '', entrySoundName: '' });
       setStoreItems(prev => sound.isMine
         ? prev.filter(i => i.id !== sound.id)
         : prev.map(i => i.id === sound.id ? { ...i, isSaved: false, saveCount: Math.max(0, i.saveCount - 1) } : i));
@@ -483,7 +490,19 @@ const SoundboardPanel: React.FC<SoundboardPanelProps> = ({ isOpen, onClose, room
                         >
                           <Star size={13} fill={sound.isFavorite ? 'currentColor' : 'none'} />
                         </button>
+                        {settings.entrySoundUrl === sound.url && (
+                          <span className="absolute -top-1.5 -left-1.5 p-1 rounded-full bg-[var(--sb-from)] text-white shadow" title="Giriş sesin">
+                            <DoorOpen size={10} />
+                          </span>
+                        )}
                         <div className="absolute -top-1.5 -right-1.5 flex gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
+                          <button
+                            onClick={() => toggleEntrySound(sound)}
+                            title={settings.entrySoundUrl === sound.url ? 'Giriş sesini kaldır' : 'Giriş sesim yap (odaya girince herkese çalar)'}
+                            className={`p-1 rounded-full border border-border-main ${settings.entrySoundUrl === sound.url ? 'bg-[var(--sb-from)] text-white' : 'bg-bg-card text-text-main'}`}
+                          >
+                            <DoorOpen size={10} />
+                          </button>
                           {sound.isMine && (
                             <button
                               onClick={() => toggleVisibility(sound)}
@@ -515,6 +534,19 @@ const SoundboardPanel: React.FC<SoundboardPanelProps> = ({ isOpen, onClose, room
                 {!isLoading && sounds.length === 0 && (
                   <p className="mt-2 text-[11px] text-text-muted text-center">
                     Henüz sesin yok. Yukarıdan bilgisayarından MP3 yükle ya da mağazadan başkalarının seslerini ekle. Bastığında odadaki herkes duyar.
+                  </p>
+                )}
+                {!isLoading && sounds.length > 0 && (
+                  <p className="mt-3 text-[11px] text-text-muted text-center flex items-center justify-center gap-1.5">
+                    <DoorOpen size={12} className="text-[var(--sb-from)] shrink-0" />
+                    {settings.entrySoundUrl ? (
+                      <>
+                        Giriş sesin: <span className="text-text-main font-semibold truncate max-w-[120px]">{settings.entrySoundName}</span>
+                        <button onClick={() => updateSettings({ entrySoundUrl: '', entrySoundName: '' })} className="underline hover:text-text-main">kaldır</button>
+                      </>
+                    ) : (
+                      <>Bir sesin üstündeki kapı simgesiyle giriş sesi seç</>
+                    )}
                   </p>
                 )}
                 {!isLoading && sounds.length > 0 && (

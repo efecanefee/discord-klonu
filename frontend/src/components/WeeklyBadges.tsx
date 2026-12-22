@@ -1,6 +1,7 @@
 import React from 'react';
 import { motion } from 'framer-motion';
 import { spring } from '../utils/motion';
+import { useSettings } from '../contexts/SettingsContext';
 import { useUserBadges, BADGE_COLORS, formatBadgeValue, formatVoice, type BadgeHolder } from '../utils/weeklyBadges';
 
 interface WeeklyBadgesProps {
@@ -33,7 +34,7 @@ const Chip: React.FC<{ badge: BadgeHolder; live?: boolean; index: number }> = ({
 
 // Profil kartlarında haftalık rozetler: dolu çipler geçen haftanın kazanımları,
 // kesik kenarlı çipler bu hafta şu an önde olunan yarışlar.
-const WeeklyBadges: React.FC<WeeklyBadgesProps> = ({ userId, showStats = true }) => {
+const WeeklyBadgesInner: React.FC<WeeklyBadgesProps> = ({ userId, showStats = true }) => {
   const data = useUserBadges(userId);
   if (!data) return null;
 
@@ -62,6 +63,12 @@ const WeeklyBadges: React.FC<WeeklyBadgesProps> = ({ userId, showStats = true })
       )}
     </div>
   );
+};
+
+// Sade modda rozetler gösterilmez (veri de çekilmez)
+const WeeklyBadges: React.FC<WeeklyBadgesProps> = (props) => {
+  const { settings } = useSettings();
+  return settings.simpleMode ? null : <WeeklyBadgesInner {...props} />;
 };
 
 export default WeeklyBadges;
