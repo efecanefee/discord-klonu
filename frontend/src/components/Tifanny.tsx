@@ -13,25 +13,47 @@ import { motion, useReducedMotion } from 'framer-motion';
 //                agiz kocaman gulumser, yanaklar kizarir, kucuk bir ziplama
 // "Hareketi azalt" acikken goz takibi ve ziplama kapanir, gulumseme kalir.
 //
-// mood:
-//   idle    — hafifce suzulur, ara ara goz kirpar
-//   waiting — sunucu uyanirken: ziplar, mikrofondan ses dalgalari cikar
-//   wave    — kolunu sallar (bos listelerde selam verir)
+// Pozlar (mood) — o an olan seye gore secilir, rastgele degil:
+//   idle      — hafifce suzulur, goz kirpar; arada kendi kendine bir sey yapar
+//               (etrafina bakar, dans eder, gerinir, takla atar). 45 sn hic
+//               hareket olmazsa uyuyakalir, imlec oynayinca uyanir.
+//   waiting   — sunucu uyanirken: ziplar, mikrofondan ses dalgalari cikar
+//   wave      — kolunu sallar (selam)
+//   hint      — basinin ustunde ampul yanar, yukari bakar (ipucu veriyor)
+//   mail      — elinde zarf, sevincli (okunmamis mesaj var)
+//   music     — kafa sallar, kulakligindan notalar cikar (arkada sesli oda acik)
+//   celebrate — parti sapkasi ve konfeti
+//   sleep     — gozler kapali, Zzz
+// Tiklayinca: ziplar, kalp cikarir ya da kutlama yapar (sirayla).
 
-export type TifannyMood = 'idle' | 'waiting' | 'wave';
+export type TifannyMood = 'idle' | 'waiting' | 'wave' | 'hint' | 'mail' | 'music' | 'celebrate' | 'sleep';
+type IdleAction = 'none' | 'look' | 'dance' | 'stretch' | 'flip' | 'jump';
 
 interface Props {
   size?: number;
   mood?: TifannyMood;
   className?: string;
+  /** Disaridan mutlu yuz (ornegin okunmamis mesaj varken) */
+  cheer?: boolean;
+  /** Ilk goruldugunde bir kez el sallar */
+  greet?: boolean;
+  /** Bostayken kendi kendine hareket etsin mi (kucuk yerlerde kapatilabilir) */
+  playful?: boolean;
 }
 
 // ---- Tum Tifanny'ler icin tek bir pointermove dinleyicisi ----
 type Listener = (x: number, y: number) => void;
 const listeners = new Set<Listener>();
 let lastPointer: { x: number; y: number } | null = null;
+let lastActivity = Date.now();
+if (typeof window !== 'undefined') {
+  const bump = () => { lastActivity = Date.now(); };
+  window.addEventListener('keydown', bump, { passive: true });
+  window.addEventListener('pointerdown', bump, { passive: true });
+}
 function onGlobalMove(e: PointerEvent) {
   lastPointer = { x: e.clientX, y: e.clientY };
+  lastActivity = Date.now();
   listeners.forEach(l => l(e.clientX, e.clientY));
 }
 function subscribe(l: Listener) {
@@ -51,16 +73,104 @@ const MOUTH = {
   neutral: 'M54 60.5 Q60 64.5 66 60.5 Q60 62.5 54 60.5 Z',
   smile: 'M50.5 58.5 Q60 72 69.5 58.5 Q60 62 50.5 58.5 Z',
   open: 'M54.5 60 Q60 67 65.5 60 Q60 61.5 54.5 60 Z',
+  sleep: 'M57.5 61 Q60 63.5 62.5 61 Q60 60 57.5 61 Z',
+  oh: 'M57 60 Q60 66 63 60 Q60 58.5 57 60 Z',
 };
 
-const Tifanny = memo(function Tifanny({ size = 96, mood = 'idle', className = '' }: Props) {
+const SLEEP_AFTER_MS = 45_000;
+const IDLE_ACTIONS: IdleAction[] = ['look', 'dance', 'stretch', 'flip', 'jump', 'look'];
+const ACTION_MS: Record<IdleAction, number> = { none: 0, look: 2600, dance: 2200, stretch: 1300, flip: 900, jump: 700 };
+
+// Govdenin poz/aksiyon hareketleri (alt-orta noktadan doner)
+const BODY_MOTION: Record<string, { animate: Record<string, number[] | number>; transition: Record<string, unknown> }> = {
+  none: { animate: { rotate: 0, x: 0, y: 0, scaleX: 1, scaleY: 1 }, transition: { duration: 0.4 } },
+  dance: { animate: { rotate: [0, -7, 7, -7, 7, 0], x: [0, -2, 2, -2, 2, 0] }, transition: { duration: 2.2, ease: 'easeInOut' } },
+  stretch: { animate: { scaleY: [1, 0.9, 1.1, 1], scaleX: [1, 1.06, 0.95, 1] }, transition: { duration: 1.3, ease: 'easeInOut' } },
+  flip: { animate: { scaleX: [1, -1, 1], y: [0, -6, 0] }, transition: { duration: 0.9, ease: 'easeInOut' } },
+  jump: { animate: { y: [0, 3, -16, 0], scaleY: [1, 0.9, 1.05, 1] }, transition: { duration: 0.7, ease: 'easeOut' } },
+  music: { animate: { rotate: [-4, 4] }, transition: { duration: 0.5, repeat: Infinity, repeatType: 'reverse', ease: 'easeInOut' } },
+  celebrate: { animate: { y: [0, -8, 0], rotate: [0, -5, 5, 0] }, transition: { duration: 0.8, repeat: Infinity, repeatDelay: 0.3 } },
+  sleep: { animate: { scaleY: [1, 1.025, 1], rotate: 3 }, transition: { duration: 3, repeat: Infinity, ease: 'easeInOut' } },
+  mail: { animate: { y: [0, -3, 0] }, transition: { duration: 1, repeat: Infinity, ease: 'easeInOut' } },
+};
+
+const Tifanny = memo(function Tifanny({ size = 96, mood = 'idle', className = '', cheer = false, greet = false, playful = true }: Props) {
   const reduce = useReducedMotion();
   const animate = !reduce;
   const uid = useId().replace(/:/g, '');
   const svgRef = useRef<SVGSVGElement>(null);
   const pupilRefs = useRef<(SVGGElement | null)[]>([]);
-  const [happy, setHappy] = useState(false);
+  const [hovered, setHappy] = useState(false);
+  const [action, setAction] = useState<IdleAction>('none');
+  const [sleeping, setSleeping] = useState(false);
+  const [greeting, setGreeting] = useState(greet);
+  const [reaction, setReaction] = useState<'none' | 'jump' | 'heart' | 'celebrate'>('none');
+  const reactionIdx = useRef(0);
+  const forcedLook = useRef<{ x: number; y: number } | null>(null);
   const tapTimer = useRef<number | null>(null);
+
+  // Gecerli poz: disaridan verilen poz her zaman kazanir; bostayken
+  // tepki > selam > uyku sirasiyla.
+  const pose: TifannyMood = mood !== 'idle' ? mood
+    : reaction === 'celebrate' ? 'celebrate'
+    : greeting ? 'wave'
+    : sleeping ? 'sleep'
+    : 'idle';
+  const happy = (hovered || cheer || pose === 'celebrate' || pose === 'mail' || reaction === 'heart') && pose !== 'sleep';
+
+  // Ilk selam
+  useEffect(() => {
+    if (!greet) return;
+    const t = window.setTimeout(() => setGreeting(false), 3000);
+    return () => clearTimeout(t);
+  }, [greet]);
+
+  // Uyuyakalma: 45 sn hic etkinlik yoksa
+  useEffect(() => {
+    if (mood !== 'idle' || reduce) return;
+    const id = window.setInterval(() => {
+      setSleeping(Date.now() - lastActivity > SLEEP_AFTER_MS);
+    }, 2000);
+    const unsub = subscribe(() => setSleeping(s => (s ? false : s)));
+    return () => { clearInterval(id); unsub(); };
+  }, [mood, reduce]);
+
+  // Bostayken arada bir kendi kendine bir sey yap
+  useEffect(() => {
+    if (mood !== 'idle' || !playful || reduce || sleeping) return;
+    let t1 = 0, t2 = 0, t3 = 0;
+    const schedule = () => {
+      t1 = window.setTimeout(() => {
+        const next = IDLE_ACTIONS[Math.floor(Math.random() * IDLE_ACTIONS.length)];
+        setAction(next);
+        if (next === 'look') {
+          forcedLook.current = { x: -PUPIL_TRAVEL, y: 0 };
+          t3 = window.setTimeout(() => { forcedLook.current = { x: PUPIL_TRAVEL, y: 0 }; }, 1100);
+        }
+        t2 = window.setTimeout(() => { setAction('none'); forcedLook.current = null; schedule(); }, ACTION_MS[next]);
+      }, 7000 + Math.random() * 8000);
+    };
+    schedule();
+    return () => { clearTimeout(t1); clearTimeout(t2); clearTimeout(t3); forcedLook.current = null; setAction('none'); };
+  }, [mood, playful, reduce, sleeping]);
+
+  // Ipucu verirken ampule (yukari) bakar
+  useEffect(() => {
+    if (pose === 'hint') forcedLook.current = { x: 0.8, y: -PUPIL_TRAVEL };
+    else if (pose === 'mail') forcedLook.current = { x: 0, y: PUPIL_TRAVEL * 0.8 };
+    else if (action !== 'look') forcedLook.current = null;
+  }, [pose, action]);
+
+  const react = () => {
+    lastActivity = Date.now();
+    setSleeping(false);
+    const order = ['jump', 'heart', 'celebrate'] as const;
+    const r = order[reactionIdx.current++ % order.length];
+    setReaction(r);
+    if (r === 'jump') setAction('jump');
+    if (tapTimer.current) clearTimeout(tapTimer.current);
+    tapTimer.current = window.setTimeout(() => { setReaction('none'); setAction('none'); }, r === 'celebrate' ? 2200 : 1400);
+  };
 
   // Goz takibi: React render etmeden, rAF ile dogrudan transform yazilir.
   useEffect(() => {
@@ -73,10 +183,12 @@ const Tifanny = memo(function Tifanny({ size = 96, mood = 'idle', className = ''
     let idleTimer = 0;
 
     const tick = () => {
-      cur.x += (target.x - cur.x) * 0.2;
-      cur.y += (target.y - cur.y) * 0.2;
+      const f = forcedLook.current;
+      const tx = f ? f.x : target.x, ty = f ? f.y : target.y;
+      cur.x += (tx - cur.x) * 0.2;
+      cur.y += (ty - cur.y) * 0.2;
       pupilRefs.current.forEach(p => p?.setAttribute('transform', `translate(${cur.x.toFixed(2)} ${cur.y.toFixed(2)})`));
-      raf = Math.abs(target.x - cur.x) + Math.abs(target.y - cur.y) > 0.02 ? requestAnimationFrame(tick) : 0;
+      raf = f || Math.abs(tx - cur.x) + Math.abs(ty - cur.y) > 0.02 ? requestAnimationFrame(tick) : 0;
     };
     const kick = () => { if (!raf) raf = requestAnimationFrame(tick); };
 
@@ -99,26 +211,32 @@ const Tifanny = memo(function Tifanny({ size = 96, mood = 'idle', className = ''
 
     if (lastPointer) look(lastPointer.x, lastPointer.y);
     const unsub = subscribe(look);
-    return () => { unsub(); cancelAnimationFrame(raf); clearTimeout(idleTimer); };
+    // Zorla bakis (ipucu, etrafa bakma) imlec oynamasa da uygulansin
+    const poll = window.setInterval(() => { if (forcedLook.current) kick(); }, 250);
+    return () => { unsub(); cancelAnimationFrame(raf); clearTimeout(idleTimer); clearInterval(poll); };
   }, [reduce]);
 
   useEffect(() => () => { if (tapTimer.current) clearTimeout(tapTimer.current); }, []);
 
   const onTap = (e: React.PointerEvent) => {
-    if (e.pointerType !== 'touch') return;
-    setHappy(true);
-    if (tapTimer.current) clearTimeout(tapTimer.current);
-    tapTimer.current = window.setTimeout(() => setHappy(false), 1400);
+    if (e.pointerType === 'touch') setHappy(true);
+    react();
   };
 
-  const bob = mood === 'waiting'
+  const bob = pose === 'waiting'
     ? { y: [0, -7, 0], rotate: [0, -2, 2, 0] }
     : { y: [0, -3, 0] };
-  const bobTransition = mood === 'waiting'
+  const bobTransition = pose === 'waiting'
     ? { duration: 0.9, repeat: Infinity, ease: 'easeInOut' as const }
     : { duration: 3.2, repeat: Infinity, ease: 'easeInOut' as const };
 
-  const mouth = happy ? MOUTH.smile : mood === 'waiting' ? MOUTH.open : MOUTH.neutral;
+  const mouth = pose === 'sleep' ? MOUTH.sleep
+    : happy ? MOUTH.smile
+    : pose === 'waiting' || pose === 'music' ? MOUTH.open
+    : pose === 'hint' ? MOUTH.oh
+    : MOUTH.neutral;
+  const bodyKey = mood !== 'idle' || pose !== 'idle' ? pose : action;
+  const body = BODY_MOTION[bodyKey] ?? BODY_MOTION.none;
   const g = (n: string) => `tf-${n}-${uid}`;
 
   return (
@@ -131,7 +249,7 @@ const Tifanny = memo(function Tifanny({ size = 96, mood = 'idle', className = ''
       role="img"
       aria-label="Tifanny"
       onPointerEnter={(e) => { if (e.pointerType !== 'touch') setHappy(true); }}
-      onPointerLeave={(e) => { if (e.pointerType !== 'touch') setHappy(false); }}
+      onPointerLeave={() => setHappy(false)}
       onPointerDown={onTap}
       animate={animate ? bob : undefined}
       transition={bobTransition}
@@ -160,10 +278,11 @@ const Tifanny = memo(function Tifanny({ size = 96, mood = 'idle', className = ''
 
       {/* Zemin golgesi */}
       <motion.ellipse cx="60" cy="128" rx="34" ry="3.5" fill="rgba(0,0,0,0.45)"
-        animate={animate ? { scaleX: mood === 'waiting' ? [1, 0.82, 1] : [1, 0.94, 1] } : undefined}
+        animate={animate ? { scaleX: pose === 'waiting' ? [1, 0.82, 1] : [1, 0.94, 1] } : undefined}
         transition={bobTransition} style={{ transformOrigin: '60px 128px' }} />
 
       {/* Ziplama: mutluyken kucuk bir hop */}
+      <motion.g key={bodyKey} animate={animate ? body.animate : undefined} transition={body.transition} style={{ transformOrigin: '60px 126px' }}>
       <motion.g animate={animate && happy ? { y: [0, -5, 0] } : { y: 0 }} transition={{ duration: 0.45, ease: 'easeOut' }}>
 
         {/* Arka bacaklar (golgede) */}
@@ -197,7 +316,12 @@ const Tifanny = memo(function Tifanny({ size = 96, mood = 'idle', className = ''
         </motion.g>
 
         {/* Gozler */}
-        {happy ? (
+        {pose === 'sleep' ? (
+          EYES.map((e, i) => (
+            <path key={i} d={`M${e.cx - 4} ${e.cy} Q${e.cx} ${e.cy + 3.5} ${e.cx + 4} ${e.cy}`}
+              fill="none" stroke="var(--bg-base)" strokeWidth="2.2" strokeLinecap="round" />
+          ))
+        ) : happy ? (
           // Mutlu: "^^"
           EYES.map((e, i) => (
             <path key={i} d={`M${e.cx - 4} ${e.cy + 1.5} Q${e.cx} ${e.cy - 4} ${e.cx + 4} ${e.cy + 1.5}`}
@@ -254,10 +378,10 @@ const Tifanny = memo(function Tifanny({ size = 96, mood = 'idle', className = ''
         <rect x="80" y="84.2" width="5" height="2" rx="1" fill="rgba(255,255,255,0.25)" />
         <motion.circle cx="100.5" cy="69.5" r="1.3" fill="#34d399"
           animate={animate ? { opacity: [1, 0.35, 1] } : undefined}
-          transition={{ duration: mood === 'waiting' ? 0.6 : 2.4, repeat: Infinity }} />
+          transition={{ duration: pose === 'waiting' || pose === 'music' ? 0.6 : 2.4, repeat: Infinity }} />
 
         {/* Mikrofondan cikan ses dalgalari — yalnizca beklerken */}
-        {mood === 'waiting' && animate && [0, 1, 2].map(i => (
+        {pose === 'waiting' && animate && [0, 1, 2].map(i => (
           <motion.path key={i} d="M76 93 Q70 99 76 105" fill="none" stroke="var(--accent-light)" strokeWidth="2" strokeLinecap="round"
             initial={{ opacity: 0, x: 0 }}
             animate={{ opacity: [0, 0.9, 0], x: [-2, -14] }}
@@ -268,8 +392,8 @@ const Tifanny = memo(function Tifanny({ size = 96, mood = 'idle', className = ''
         <path d="M23 66 C23 61.5 26.5 59.5 31 59.5 H35 V87 H26 C24 87 23 85.5 23 83.5 Z" fill={`url(#${g('body')})`} />
         <path d="M25.5 64 C26 62 28 61.5 30 61.5" fill="none" stroke="rgba(255,255,255,0.4)" strokeWidth="1.4" strokeLinecap="round" />
         <motion.g
-          animate={animate && mood === 'wave' ? { rotate: [0, -28, -8, -28, 0] } : undefined}
-          transition={{ duration: 1.6, repeat: Infinity, repeatDelay: 1.4, ease: 'easeInOut' }}
+          animate={animate && (pose === 'wave' || pose === 'celebrate') ? { rotate: [0, -28, -8, -28, 0] } : { rotate: 0 }}
+          transition={pose === 'wave' || pose === 'celebrate' ? { duration: 1.6, repeat: Infinity, repeatDelay: pose === 'celebrate' ? 0.2 : 1.4, ease: 'easeInOut' } : { duration: 0.3 }}
           style={{ transformOrigin: '86px 85px' }}
         >
           <path d="M85 59.5 H89 C93.5 59.5 97 61.5 97 66 V83.5 C97 85.5 96 87 94 87 H85 Z" fill={`url(#${g('body')})`} />
@@ -299,6 +423,81 @@ const Tifanny = memo(function Tifanny({ size = 96, mood = 'idle', className = ''
           transition={{ type: 'spring', stiffness: 300, damping: 14 }}
           style={{ transformOrigin: '104px 36px' }} />
       </motion.g>
+      </motion.g>
+
+      {/* ---- Poz aksesuarlari (govdenin disinda, yerinde dursun) ---- */}
+      {pose === 'hint' && (
+        <motion.g initial={{ opacity: 0, y: 6, scale: 0.6 }} animate={{ opacity: 1, y: 0, scale: 1 }}
+          transition={{ type: 'spring', stiffness: 320, damping: 16 }} style={{ transformOrigin: '60px -6px' }}>
+          <motion.circle cx="60" cy="-8" r="11" fill="#fde047" opacity="0.25"
+            animate={animate ? { scale: [1, 1.25, 1], opacity: [0.2, 0.4, 0.2] } : undefined}
+            transition={{ duration: 1.6, repeat: Infinity }} style={{ transformOrigin: '60px -8px' }} />
+          <path d="M60 -16 C54.5 -16 51.5 -12 51.5 -8 C51.5 -5 53.5 -3.2 55 -1.5 C55.8 -0.6 56 0.5 56 1.5 H64 C64 0.5 64.2 -0.6 65 -1.5 C66.5 -3.2 68.5 -5 68.5 -8 C68.5 -12 65.5 -16 60 -16 Z" fill="#fde047" stroke="#ca8a04" strokeWidth="1" />
+          <rect x="56" y="2" width="8" height="2.2" rx="1" fill="#94a3b8" />
+          <rect x="56.8" y="4.6" width="6.4" height="2" rx="1" fill="#64748b" />
+          <path d="M57.5 -7 Q60 -10 62.5 -7" fill="none" stroke="#ca8a04" strokeWidth="1" />
+          {[[-16, -10], [16, -10], [0, -24]].map(([dx, dy], i) => (
+            <motion.path key={i} d={`M${60 + dx * 0.6} ${-8 + dy * 0.6} L${60 + dx} ${-8 + dy}`} stroke="#fde047" strokeWidth="1.6" strokeLinecap="round"
+              animate={animate ? { opacity: [0.2, 1, 0.2] } : undefined} transition={{ duration: 1.2, repeat: Infinity, delay: i * 0.2 }} />
+          ))}
+        </motion.g>
+      )}
+
+      {pose === 'mail' && (
+        <motion.g initial={{ opacity: 0, y: 10, rotate: -20 }} animate={{ opacity: 1, y: [0, -3, 0], rotate: -8 }}
+          transition={{ y: { duration: 1, repeat: Infinity, ease: 'easeInOut' }, default: { type: 'spring', stiffness: 260, damping: 14 } }}
+          style={{ transformOrigin: '60px 78px' }}>
+          <rect x="47" y="68" width="26" height="18" rx="3" fill="#fff" stroke="var(--accent-hover)" strokeWidth="1.2" />
+          <path d="M47.5 69 L60 78.5 L72.5 69" fill="none" stroke="var(--accent-hover)" strokeWidth="1.3" strokeLinejoin="round" />
+          <circle cx="71" cy="69" r="4" fill="#ef4444" />
+          <text x="71" y="71.2" textAnchor="middle" fontSize="6" fontWeight="700" fill="#fff">!</text>
+        </motion.g>
+      )}
+
+      {pose === 'music' && animate && [0, 1, 2].map(i => (
+        <motion.text key={i} x={i % 2 ? 100 : 14} y="50" fontSize="11" fill="var(--accent-light)"
+          initial={{ opacity: 0, y: 0 }}
+          animate={{ opacity: [0, 1, 0], y: [0, -26], x: i % 2 ? [0, 8] : [0, -8], rotate: [0, i % 2 ? 15 : -15] }}
+          transition={{ duration: 1.8, repeat: Infinity, delay: i * 0.6, ease: 'easeOut' }}>
+          {i === 1 ? '♫' : '♪'}
+        </motion.text>
+      ))}
+
+      {pose === 'sleep' && animate && [0, 1, 2].map(i => (
+        <motion.text key={i} x="92" y="30" fontSize={8 + i * 2} fontWeight="800" fill="var(--accent-light)"
+          initial={{ opacity: 0 }}
+          animate={{ opacity: [0, 1, 0], x: [0, 6 + i * 4], y: [0, -14 - i * 6] }}
+          transition={{ duration: 2.4, repeat: Infinity, delay: i * 0.8, ease: 'easeOut' }}>
+          z
+        </motion.text>
+      ))}
+
+      {pose === 'celebrate' && (
+        <>
+          {/* Parti sapkasi */}
+          <motion.g initial={{ y: -14, opacity: 0 }} animate={{ y: 0, opacity: 1 }} transition={{ type: 'spring', stiffness: 300, damping: 12 }}>
+            <path d="M60 -12 L50 13 H70 Z" fill="#f472b6" />
+            <path d="M55 1 L65 1 M52.5 7 L67.5 7" stroke="#fde047" strokeWidth="2" />
+            <circle cx="60" cy="-12" r="3" fill="#fde047" />
+          </motion.g>
+          {animate && Array.from({ length: 10 }, (_, i) => {
+            const a = (i / 10) * Math.PI * 2;
+            const colors = ['#f43f5e', '#f59e0b', '#10b981', '#06b6d4', '#a855f7'];
+            return (
+              <motion.rect key={i} x="58" y="40" width="4" height="2.6" rx="0.8" fill={colors[i % colors.length]}
+                initial={{ x: 0, y: 0, opacity: 0 }}
+                animate={{ x: Math.cos(a) * 48, y: Math.sin(a) * 40 + 12, opacity: [0, 1, 0], rotate: 360 }}
+                transition={{ duration: 1.3, repeat: Infinity, delay: (i % 3) * 0.15, ease: 'easeOut' }} />
+            );
+          })}
+        </>
+      )}
+
+      {reaction === 'heart' && (
+        <motion.path d="M60 6 C60 2 54 0 52.5 4 C51 8 60 13 60 13 C60 13 69 8 67.5 4 C66 0 60 2 60 6 Z" fill="#fb7185"
+          initial={{ opacity: 0, y: 6, scale: 0.4 }} animate={{ opacity: [0, 1, 1, 0], y: -18, scale: 1.2 }}
+          transition={{ duration: 1.3, ease: 'easeOut' }} style={{ transformOrigin: '60px 8px' }} />
+      )}
     </motion.svg>
   );
 });

@@ -1066,6 +1066,8 @@ function App() {
   // Hareket azaltma MotionConfig'te (MotionRoot) — burada ayrica dallanmaya gerek yok.
   const containerVariants = staggerParent;
   const itemVariants = staggerItem;
+  // Tifanny'nin DM panelinde sevinmesi icin
+  const totalUnreadDMs = Object.values(unreadCounts).reduce((a, b) => a + b, 0);
 
   // Odalar artık dinamik olarak API'den çekiliyor (useState rooms)
 
@@ -1205,7 +1207,7 @@ function App() {
                 onClick={() => setIsDMOpen(true)}
                 className="hidden md:flex flex-1 min-h-0 flex-col items-center justify-center gap-3 text-white/40 hover:text-white/70 text-[12px] transition-colors cursor-pointer"
               >
-                <Tifanny size={72} />
+                <Tifanny size={72} greet />
                 <span>Mesajlarını görmek için tıkla</span>
               </button>
             )}
@@ -1214,11 +1216,11 @@ function App() {
               className={`flex flex-col overflow-hidden basis-0 min-h-0 transition-[flex-grow,opacity,margin] duration-300 ease-out ${isDMOpen ? 'grow opacity-100 mt-2' : 'grow-0 opacity-0 mt-0 pointer-events-none'}`}
             >
               {/* DM Listesi */}
-              <div className="max-h-[60vh] flex-1 overflow-y-auto custom-scrollbar pr-2 pb-4 pt-2 -mx-2 px-2">
+              <div className={`max-h-[60vh] flex-1 overflow-y-auto custom-scrollbar pr-2 pt-2 -mx-2 px-2 ${activeDMs.length > 0 ? 'pb-12' : 'pb-4'}`}>
                 {activeDMs.length === 0 ? (
                   <div className="flex flex-col items-center text-center py-6 text-white/45 text-[12px] px-2 gap-3">
-                    <Tifanny size={64} mood="wave" />
-                    <span>Tifanny burada ama başka kimse yok.<br />Yeni bir mesaj başlat!</span>
+                    <Tifanny size={64} mood="hint" />
+                    <span><b className="text-white/70">İpucu:</b> aşağıdaki “Yeni Mesaj” ile<br />bir arkadaşına yazabilirsin.</span>
                   </div>
                 ) : (
                   sortedDMs.map(user => (
@@ -1253,7 +1255,18 @@ function App() {
               </div>
 
               {/* Yeni Mesaj + Kaydedilenler */}
-              <div className="mt-4 flex gap-2 shrink-0">
+              <div className="mt-4 flex gap-2 shrink-0 relative group/dmbar">
+                {/* SM3.0: Tifanny "Yeni Mesaj" butonunun arkasindan kafasini uzatir.
+                    Okunmamis DM varsa daha cok yukselir ve sevinir; uzerine
+                    gelince tamamen cikar. Listeyi ortmesin diye liste altina
+                    bosluk birakildi (pb-12). */}
+                {activeDMs.length > 0 && (
+                  <div className={`tif-peek ${totalUnreadDMs > 0 ? 'tif-peek--alert' : ''}`} aria-hidden>
+                    <div className="tif-peek-inner">
+                      <Tifanny size={46} mood={totalUnreadDMs > 0 ? 'mail' : (activeRoom && !inRoom && isVoiceStyle) ? 'music' : 'idle'} />
+                              </div>
+                  </div>
+                )}
                 <button
                   onClick={() => setIsNewMessageModalOpen(true)}
                   className="flex-1 flex items-center justify-center gap-2 py-3 rounded-xl bg-primary-main/10 text-primary-main hover:bg-primary-main hover:text-white transition-all font-semibold text-sm border border-primary-main/30 hover:shadow-[0_0_20px_rgba(var(--accent-rgb),0.3)]"
