@@ -18,7 +18,7 @@ export function canViewTransition(): boolean {
 }
 
 /** React state guncellemesini bir gecisle sarar (varsayilan: yumusak capraz gecis). */
-export function withViewTransition(update: () => void, kind: 'fade' | 'room' = 'fade') {
+export function withViewTransition(update: () => void, kind: 'fade' = 'fade') {
   if (!canViewTransition()) { update(); return; }
   const root = document.documentElement;
   root.dataset.vt = kind;
@@ -45,28 +45,4 @@ export function themeRipple(update: () => void, x?: number, y?: number) {
     );
   }).catch(() => { /* gecis atlandi */ });
   t.finished.finally(() => { if (root.dataset.vt === 'theme') delete root.dataset.vt; });
-}
-
-/**
- * Oda karti -> oda ekrani: tiklanan kart buyuyerek yeni ekrana donusur.
- * source: tiklanan kart; targetSelector: yeni ekranda karta "donusecek" oge.
- */
-export function morphInto(source: Element | null, targetSelector: string, update: () => void) {
-  if (!canViewTransition() || !source) { update(); return; }
-  const root = document.documentElement;
-  const src = source as HTMLElement;
-  src.style.viewTransitionName = 'room-morph';
-  root.dataset.vt = 'room';
-  const t = (document as VTDocument).startViewTransition!(() => {
-    src.style.viewTransitionName = '';
-    flushSync(update);
-    const target = document.querySelector<HTMLElement>(targetSelector);
-    if (target) target.style.viewTransitionName = 'room-morph';
-  });
-  t.finished.finally(() => {
-    src.style.viewTransitionName = '';
-    const target = document.querySelector<HTMLElement>(targetSelector);
-    if (target) target.style.viewTransitionName = '';
-    if (root.dataset.vt === 'room') delete root.dataset.vt;
-  });
 }

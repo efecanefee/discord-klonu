@@ -1255,24 +1255,10 @@ html[data-vt="theme"]::view-transition-new(root) {
   mix-blend-mode: normal;
 }
 html[data-vt="theme"]::view-transition-new(root) { z-index: 2; }
-/* Oda karti -> oda ekrani */
-::view-transition-group(room-morph) {
-  animation-duration: 560ms;
-  animation-timing-function: cubic-bezier(0.16, 1, 0.3, 1);
-  border-radius: 1rem;
-  overflow: clip;
-}
-::view-transition-old(room-morph),
-::view-transition-new(room-morph) {
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-  object-position: top left;
-}
-html[data-vt="room"]::view-transition-old(root) { animation: vt-fade-out 300ms ease both; }
-html[data-vt="room"]::view-transition-new(root) { animation: vt-fade-in 420ms 120ms ease both; }
-@keyframes vt-fade-out { to { opacity: 0; transform: scale(0.98); } }
-@keyframes vt-fade-in { from { opacity: 0; } }
+/* Odaya giris: gecis efekti yok, ekran yalnizca kisa ve hafif belirir */
+.room-enter { animation: room-enter 160ms ease-out both; }
+@keyframes room-enter { from { opacity: 0.4; } }
+html.reduce-motion .room-enter { animation: none; }
 
 /* ----- Tifanny ----- */
 .tifanny { flex-shrink: 0; }
