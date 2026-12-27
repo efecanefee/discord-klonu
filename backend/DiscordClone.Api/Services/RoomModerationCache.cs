@@ -8,7 +8,7 @@ using Microsoft.EntityFrameworkCore;
 namespace DiscordClone.Api.Services
 {
     // Mesaj anahtarına (oda adı ya da kanal message_key) bağlı oda moderasyon ayarları.
-    public sealed record RoomModeration(int RoomId, bool IsSystemRoom, int SlowModeSeconds, IReadOnlyList<string> BannedWords)
+    public sealed record RoomModeration(int RoomId, bool IsSystemRoom, int SlowModeSeconds, IReadOnlyList<string> BannedWords, bool IsPrivate = false)
     {
         public static readonly RoomModeration None = new(0, true, 0, Array.Empty<string>());
     }
@@ -49,7 +49,7 @@ namespace DiscordClone.Api.Services
 
             var value = room == null
                 ? RoomModeration.None
-                : new RoomModeration(room.Id, room.CreatedBy == "system", room.SlowModeSeconds, ParseWords(room.BannedWords));
+                : new RoomModeration(room.Id, room.CreatedBy == "system", room.SlowModeSeconds, ParseWords(room.BannedWords), room.IsPrivate);
             _byKey[messageKey] = (value, DateTime.UtcNow);
             return value;
         }

@@ -29,6 +29,9 @@ namespace DiscordClone.Api.Models
         public string? AccentColor { get; set; }
         public string? Bio { get; set; }
 
+        // Şifre değişince bu andan önce verilmiş oturum anahtarları geçersiz sayılır
+        public DateTime? PasswordChangedAt { get; set; }
+
         // Navigation property
         public ICollection<ChatMessage> Messages { get; set; } = new List<ChatMessage>();
     }

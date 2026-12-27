@@ -113,6 +113,8 @@ namespace DiscordClone.Api.Data
                 .Property(u => u.AccentColor).HasColumnName("accent_color");
             modelBuilder.Entity<User>()
                 .Property(u => u.Bio).HasColumnName("bio");
+            modelBuilder.Entity<User>()
+                .Property(u => u.PasswordChangedAt).HasColumnName("password_changed_at");
 
             modelBuilder.Entity<User>()
                 .HasIndex(u => u.Email).IsUnique();

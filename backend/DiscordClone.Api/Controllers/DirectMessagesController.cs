@@ -138,8 +138,8 @@ namespace DiscordClone.Api.Controllers
                     u.FirstName,
                     u.LastName,
                     u.AvatarId,
-                    u.CustomStatus,
-                    u.LastSeen
+                    CustomStatus = u.CustomStatus == "invisible" ? "offline" : u.CustomStatus,
+                    LastSeen = u.ShowLastSeen ? u.LastSeen : (DateTime?)null
                 })
                 .ToListAsync();
 

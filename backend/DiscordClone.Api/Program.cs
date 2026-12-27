@@ -7,6 +7,10 @@ using Microsoft.IdentityModel.Tokens;
 using System.Text;
 using Resend;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.AspNetCore.RateLimiting;
+using Microsoft.Extensions.Caching.Memory;
+using System.Threading.RateLimiting;
+using System.Security.Claims;
 
 // Yerel yüklemeler wwwroot/uploads'a yazılır. Klasör açılışta yoksa statik dosya
 // sunucusu onu hiç görmüyor ve yüklenen dosyalar 404 veriyordu.
@@ -117,6 +121,19 @@ builder.Services.AddAuthentication(options =>
                 context.Token = accessToken;
             }
             return Task.CompletedTask;
+        },
+        // Şifre değiştiyse ondan önce verilmiş anahtar artık geçmez
+        OnTokenValidated = async context =>
+        {
+            var userId = context.Principal?.FindFirst(ClaimTypes.NameIdentifier)?.Value;
+            var iatText = context.Principal?.FindFirst("iat")?.Value;
+            if (string.IsNullOrEmpty(userId)) return;
+            long.TryParse(iatText, out var iat);
+            var services = context.HttpContext.RequestServices;
+            if (await SessionRevocation.IsRevokedAsync(
+                    services.GetRequiredService<IMemoryCache>(),
+                    services.GetRequiredService<AppDbContext>(), userId, iat))
+                context.Fail("Oturum sona erdi.");
         }
     };
 });
@@ -167,6 +184,39 @@ builder.Services.AddDbContext<AppDbContext>(options =>
 builder.Services.AddHostedService<MessageCleanupService>();
 builder.Services.AddHostedService<KeepAliveService>();
 builder.Services.AddHostedService<FeedReminderService>();
+
+// Deneme sınırları: şifre tahmini, toplu sahte hesap, e-posta bombardımanı ve oda kodu
+// taramasına karşı. Aşılırsa 429 ve sade bir mesaj döner.
+// Render'da istek birkaç vekil sunucudan (Cloudflare + Render) geçer; bağlantı adresi
+// herkes için aynıdır. Gerçek istemci adresi bu başlıklardadır. Başlık uydurulsa bile
+// en kötü durumda o kişi sınırı aşar; başkalarını kilitleyemez.
+static string ClientIp(HttpContext ctx)
+{
+    var h = ctx.Request.Headers;
+    var ip = h["CF-Connecting-IP"].FirstOrDefault()
+        ?? h["True-Client-IP"].FirstOrDefault()
+        ?? h["X-Forwarded-For"].FirstOrDefault()?.Split(',')[0];
+    return string.IsNullOrWhiteSpace(ip) ? ctx.Connection.RemoteIpAddress?.ToString() ?? "unknown" : ip.Trim();
+}
+builder.Services.AddRateLimiter(options =>
+{
+    options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
+    options.OnRejected = async (ctx, ct) =>
+    {
+        ctx.HttpContext.Response.ContentType = "text/plain; charset=utf-8";
+        await ctx.HttpContext.Response.WriteAsync("Çok fazla deneme yaptın, biraz bekleyip tekrar dene.", ct);
+    };
+    // Giriş: IP başına dakikada 10
+    options.AddPolicy("login", ctx => RateLimitPartition.GetFixedWindowLimiter(ClientIp(ctx),
+        _ => new FixedWindowRateLimiterOptions { PermitLimit = 10, Window = TimeSpan.FromMinutes(1) }));
+    // Kayıt, şifre sıfırlama, doğrulama: IP başına 10 dakikada 10 (aynı evden/okuldan birkaç kişi kaydolabilsin)
+    options.AddPolicy("account", ctx => RateLimitPartition.GetFixedWindowLimiter(ClientIp(ctx),
+        _ => new FixedWindowRateLimiterOptions { PermitLimit = 10, Window = TimeSpan.FromMinutes(10) }));
+    // Oda arama (kodla katılma): kullanıcı başına dakikada 20
+    options.AddPolicy("search", ctx => RateLimitPartition.GetFixedWindowLimiter(
+        ctx.User.FindFirst(ClaimTypes.NameIdentifier)?.Value ?? ClientIp(ctx),
+        _ => new FixedWindowRateLimiterOptions { PermitLimit = 20, Window = TimeSpan.FromMinutes(1) }));
+});
 
 builder.Services.AddCors(options =>
 {
@@ -581,6 +631,9 @@ using (var scope = app.Services.CreateScope())
         try { await db.Database.ExecuteSqlRawAsync("ALTER TABLE rooms ADD COLUMN IF NOT EXISTS slow_mode_seconds int NOT NULL DEFAULT 0;"); } catch { }
         try { await db.Database.ExecuteSqlRawAsync("ALTER TABLE rooms ADD COLUMN IF NOT EXISTS banned_words text NOT NULL DEFAULT '';"); } catch { }
 
+        // 19. Şifre değişince eski oturumları kapatmak için
+        try { await db.Database.ExecuteSqlRawAsync("ALTER TABLE users ADD COLUMN IF NOT EXISTS password_changed_at timestamp with time zone;"); } catch { }
+
     }
     catch (Exception ex)
     {
@@ -601,6 +654,7 @@ app.UseStaticFiles(); // uploads klasörü için
 
 app.UseAuthentication(); // Kimlik Doğrulamayı etkinleştir
 app.UseAuthorization();  // Yetkilendirmeyi etkinleştir
+app.UseRateLimiter();
 
 app.MapControllers(); // /api/auth/* uç noktalarını eşle
 
@@ -608,8 +662,27 @@ app.MapGet("/api/stats/active-users", () =>
     Results.Ok(new { count = ChatAndSignalingHub.GetActiveUserCount() }))
    .RequireCors("AllowFrontend");
 
-app.MapGet("/api/rooms/{roomId}/users", (string roomId) =>
-    Results.Ok(ChatAndSignalingHub.GetUsersInRoom(roomId)))
+// Odada kimler var: giriş gerekir; gizli odayı yalnızca üyeleri, topluluk odasını yasaklı
+// olmayanlar görür (eskiden giriş yapmamış biri bile görebiliyordu).
+app.MapGet("/api/rooms/{roomId}/users", async (string roomId, HttpContext http, AppDbContext db) =>
+{
+    var me = http.User.FindFirst(ClaimTypes.NameIdentifier)?.Value;
+    if (me == null) return Results.Unauthorized();
+    var room = await db.Rooms.AsNoTracking().FirstOrDefaultAsync(r => r.Name == roomId);
+    if (room == null)
+    {
+        var channel = await db.Channels.AsNoTracking().FirstOrDefaultAsync(c => c.MessageKey == roomId);
+        if (channel != null) room = await db.Rooms.AsNoTracking().FirstOrDefaultAsync(r => r.Id == channel.RoomId);
+    }
+    if (room != null && room.CreatedBy != "system")
+    {
+        if (await db.RoomBans.AnyAsync(b => b.RoomId == room.Id && b.UserId == me)) return Results.Ok(Array.Empty<object>());
+        if (room.IsPrivate && !await db.RoomMembers.AnyAsync(m => m.RoomId == room.Id && m.UserId == me))
+            return Results.Ok(Array.Empty<object>());
+    }
+    return Results.Ok(ChatAndSignalingHub.GetUsersInRoom(roomId));
+})
+   .RequireAuthorization()
    .RequireCors("AllowFrontend");
 
 app.MapHub<ChatAndSignalingHub>("/hub/chat");

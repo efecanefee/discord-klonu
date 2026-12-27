@@ -18,19 +18,34 @@ namespace DiscordClone.Api.Controllers
         private readonly AppDbContext _db;
         private readonly IConfiguration _configuration;
         private readonly IEmailService _emailService;
+        private readonly Microsoft.Extensions.Caching.Memory.IMemoryCache _cache;
 
-        public AuthController(AppDbContext db, IConfiguration configuration, IEmailService emailService)
+        public AuthController(AppDbContext db, IConfiguration configuration, IEmailService emailService, Microsoft.Extensions.Caching.Memory.IMemoryCache cache)
         {
             _db = db;
             _configuration = configuration;
             _emailService = emailService;
+            _cache = cache;
         }
 
         [HttpPost("register")]
+        [Microsoft.AspNetCore.RateLimiting.EnableRateLimiting("account")]
         public async Task<IActionResult> Register([FromBody] RegisterDto request)
         {
             try
             {
+                // Kayıtta da profildeki kurallar geçerli (eskiden yalnızca profil düzenlemede vardı)
+                request.Username = (request.Username ?? string.Empty).Trim().Normalize(System.Text.NormalizationForm.FormC);
+                request.Email = (request.Email ?? string.Empty).Trim();
+                if (request.Username.Length < UsernameRules.MinLength || !UsernameRules.IsValid(request.Username))
+                    return BadRequest($"Kullanıcı adı {UsernameRules.MinLength}-{UsernameRules.MaxLength} karakter olmalı; yalnızca harf, rakam, nokta, tire ve alt çizgi içerebilir.");
+                if (UsernameRules.IsReserved(request.Username))
+                    return BadRequest("Bu kullanıcı adı kullanılamaz.");
+                if (!EmailRules.IsValid(request.Email))
+                    return BadRequest("Geçerli bir e-posta adresi gir.");
+                var passwordError = PasswordRules.Check(request.Password);
+                if (passwordError != null) return BadRequest(passwordError);
+
                 if (await _db.Users.AnyAsync(u => u.Email == request.Email))
                     return BadRequest("Bu e-posta adresi zaten kullanılıyor.");
 
@@ -59,16 +74,14 @@ namespace DiscordClone.Api.Controllers
             }
             catch (Exception ex)
             {
-                // İç hatayı bulup string olarak döndür (Sorunun ne olduğunu açıkça görelim)
-                return StatusCode(500, new { 
-                    error = "Veritabanı veya Sunucu Hatası: " + ex.Message, 
-                    inner = ex.InnerException?.Message,
-                    stack = ex.StackTrace
-                });
+                // Ayrıntı yalnızca sunucu kaydına yazılır; dışarıya iç hata bilgisi verilmez
+                Console.WriteLine($"[Auth] Kayıt hatası: {ex}");
+                return StatusCode(500, "Sunucu hatası, biraz sonra tekrar dene.");
             }
         }
 
         [HttpPost("login")]
+        [Microsoft.AspNetCore.RateLimiting.EnableRateLimiting("login")]
         public async Task<IActionResult> Login([FromBody] LoginDto request)
         {
             try
@@ -121,10 +134,8 @@ namespace DiscordClone.Api.Controllers
             }
             catch (Exception ex)
             {
-                return StatusCode(500, new { 
-                    error = "Login Hatası: " + ex.Message, 
-                    inner = ex.InnerException?.Message 
-                });
+                Console.WriteLine($"[Auth] Giriş hatası: {ex}");
+                return StatusCode(500, "Sunucu hatası, biraz sonra tekrar dene.");
             }
         }
 
@@ -149,6 +160,7 @@ namespace DiscordClone.Api.Controllers
         }
 
         [HttpGet("verify-email")]
+        [Microsoft.AspNetCore.RateLimiting.EnableRateLimiting("account")]
         public async Task<IActionResult> VerifyEmail([FromQuery] string userId, [FromQuery] string token)
         {
             var user = await _db.Users.FirstOrDefaultAsync(u => u.Id == userId);
@@ -167,6 +179,7 @@ namespace DiscordClone.Api.Controllers
         }
 
         [HttpPost("forgot-password")]
+        [Microsoft.AspNetCore.RateLimiting.EnableRateLimiting("account")]
         public async Task<IActionResult> ForgotPassword([FromBody] ForgotPasswordDto request)
         {
             var user = await _db.Users.FirstOrDefaultAsync(u => u.Email == request.Email);
@@ -183,6 +196,7 @@ namespace DiscordClone.Api.Controllers
         }
 
         [HttpPost("reset-password")]
+        [Microsoft.AspNetCore.RateLimiting.EnableRateLimiting("account")]
         public async Task<IActionResult> ResetPassword([FromBody] ResetPasswordDto request)
         {
             var user = await _db.Users.FirstOrDefaultAsync(u => u.Id == request.UserId);
@@ -192,10 +206,16 @@ namespace DiscordClone.Api.Controllers
             if (user.ResetPasswordExpires < DateTime.UtcNow)
                 return BadRequest("Şifre sıfırlama linkinin süresi dolmuş.");
 
+            var passwordError = PasswordRules.Check(request.NewPassword);
+            if (passwordError != null) return BadRequest(passwordError);
+
             user.PasswordHash = BCrypt.Net.BCrypt.HashPassword(request.NewPassword);
             user.ResetPasswordToken = null;
             user.ResetPasswordExpires = null;
+            // Şifre değişti: önceden açılmış tüm oturumlar (çalınmış olanlar dahil) kapanır
+            user.PasswordChangedAt = DateTime.UtcNow;
             await _db.SaveChangesAsync();
+            SessionRevocation.Forget(_cache, user.Id);
 
             return Ok(new { message = "Şifreniz başarıyla güncellendi. Yeni şifrenizle giriş yapabilirsiniz." });
         }
@@ -217,6 +237,10 @@ namespace DiscordClone.Api.Controllers
             if (user.Username != request.Username && !UsernameRules.IsValid(request.Username))
             {
                 return BadRequest("Kullanıcı adı sadece harf, rakam, nokta, tire ve alt çizgi içerebilir.");
+            }
+            if (user.Username != request.Username && UsernameRules.IsReserved(request.Username))
+            {
+                return BadRequest("Bu kullanıcı adı kullanılamaz.");
             }
 
             // Check if username is taken by another user
@@ -261,7 +285,8 @@ namespace DiscordClone.Api.Controllers
             }
             catch (Exception ex)
             {
-                return BadRequest($"DB Error: {ex.Message} | Inner: {ex.InnerException?.Message}");
+                Console.WriteLine($"[Auth] Profil kaydedilemedi: {ex}");
+                return BadRequest("Profil kaydedilemedi, biraz sonra tekrar dene.");
             }
 
             // Yeni JWT üret (Username değiştiği için claimlerin güncellenmesi gerekir)
@@ -323,10 +348,45 @@ namespace DiscordClone.Api.Controllers
     public static class UsernameRules
     {
         public const int MaxLength = 32;
+        public const int MinLength = 3;
+
+        // "system" adlı bir hesabın odaları sistem odası sayılırdı (rol ve yasaklar çalışmazdı)
+        private static readonly HashSet<string> Reserved = new(StringComparer.OrdinalIgnoreCase)
+        {
+            "system", "admin", "administrator", "moderator", "unknown", "everyone", "here"
+        };
+
+        public static bool IsReserved(string username) => Reserved.Contains(username);
 
         public static bool IsValid(string username) =>
             username.Length is > 0 and <= MaxLength &&
             username.All(c => char.IsLetterOrDigit(c) || c is '_' or '.' or '-');
+    }
+
+    public static class PasswordRules
+    {
+        public const int MinLength = 8;
+        // bcrypt yalnızca ilk 72 baytı kullanır
+        public const int MaxLength = 72;
+
+        public static string? Check(string? password)
+        {
+            if (string.IsNullOrEmpty(password) || password.Length < MinLength)
+                return $"Şifre en az {MinLength} karakter olmalı.";
+            if (System.Text.Encoding.UTF8.GetByteCount(password) > MaxLength)
+                return "Şifre çok uzun.";
+            return null;
+        }
+    }
+
+    public static class EmailRules
+    {
+        public static bool IsValid(string email)
+        {
+            if (email.Length is 0 or > 254 || email.Contains(' ')) return false;
+            try { return new System.Net.Mail.MailAddress(email).Address == email; }
+            catch { return false; }
+        }
     }
 
     public static class ProfileColors

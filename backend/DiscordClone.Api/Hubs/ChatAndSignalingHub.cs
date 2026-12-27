@@ -104,6 +104,22 @@ namespace DiscordClone.Api.Hubs
                 throw new HubException("Bu kullanıcıyla mesajlaşamazsın.");
         }
 
+        // Odaya yazma izni: bu bağlantı gerçekten bu odaya/kanala katılmış olmalı, topluluk
+        // odasında yasaklı olmamalı, gizli odada hâlâ üye olmalı (atılan/yasaklanan biri
+        // sayfayı kapatmasa bile yazamaz). İzin yoksa göndereni bilgilendirir.
+        private async Task<bool> CanPostAsync(string roomKey, string? userId, RoomModeration mod)
+        {
+            var ok = !string.IsNullOrEmpty(userId)
+                && _userConnections.TryGetValue(Context.ConnectionId, out var current) && current == roomKey;
+            if (ok && !mod.IsSystemRoom)
+            {
+                ok = !await _db.RoomBans.AnyAsync(b => b.RoomId == mod.RoomId && b.UserId == userId)
+                    && (!mod.IsPrivate || await _roomAuth.GetRoleAsync(mod.RoomId, userId!) != null);
+            }
+            if (!ok) await Clients.Caller.SendAsync("MessageRejected", roomKey, "forbidden", 0);
+            return ok;
+        }
+
         public override async Task OnConnectedAsync()
         {
             var uid = Context.UserIdentifier ?? Context.ConnectionId;
@@ -246,10 +262,17 @@ namespace DiscordClone.Api.Hubs
             // Kalıcı (topluluk) oda ise: ban kontrolü + üyelik + rol
             // Sistem odaları (Ana Salon, Müzik Odası → created_by='system') rol sistemi dışında.
             string role = string.Empty;
-            var room = await _db.Rooms.FirstOrDefaultAsync(r => r.Name == roomId);
+            // Oda adı ya da kanal anahtarı (ch:5 gibi) ait olduğu odaya çözülür; böylece
+            // ek kanallar da odanın yasak ve gizlilik kurallarına tabidir.
+            var room = await ResolveRoomByMessageKeyAsync(roomId);
             var isSystemRoom = room == null || room.CreatedBy == "system";
-            if (room != null && !isSystemRoom && !string.IsNullOrEmpty(userId))
+            if (room != null && !isSystemRoom)
             {
+                if (string.IsNullOrEmpty(userId))
+                {
+                    await Clients.Caller.SendAsync("JoinRejected", "forbidden");
+                    return;
+                }
                 var banned = await _db.RoomBans.AnyAsync(b => b.RoomId == room.Id && b.UserId == userId);
                 if (banned)
                 {
@@ -260,6 +283,12 @@ namespace DiscordClone.Api.Hubs
                 var member = await _db.RoomMembers.FirstOrDefaultAsync(m => m.RoomId == room.Id && m.UserId == userId);
                 if (member == null)
                 {
+                    // Gizli odaya yalnızca oda koduyla (arama → üyelik) girilir; adını bilmek yetmez
+                    if (room.IsPrivate)
+                    {
+                        await Clients.Caller.SendAsync("JoinRejected", "private");
+                        return;
+                    }
                     member = new RoomMember { RoomId = room.Id, UserId = userId, Role = RoomRoles.Member };
                     _db.RoomMembers.Add(member);
                     await _db.SaveChangesAsync();
@@ -386,6 +415,7 @@ namespace DiscordClone.Api.Hubs
             var avatarId = Context.User?.FindFirst("AvatarId")?.Value ?? "default";
             
             var mod = await _moderation.GetAsync(_db, roomId);
+            if (!await CanPostAsync(roomId, userId, mod)) return;
             if (!await PassSlowModeAsync(roomId, userId, mod)) return;
             message = ApplyWordFilter(message ?? string.Empty, mod);
 
@@ -454,7 +484,10 @@ namespace DiscordClone.Api.Hubs
             var userId = Context.UserIdentifier;
             var username = Context.User?.Identity?.Name ?? requestedUsername;
 
+            if (!StorageUrls.IsOurs(fileUrl)) return;
+            fileName = StorageUrls.CleanFileName(fileName);
             var mod = await _moderation.GetAsync(_db, roomId);
+            if (!await CanPostAsync(roomId, userId, mod)) return;
             if (!await PassSlowModeAsync(roomId, userId, mod)) return;
 
             var timestamp = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
@@ -494,6 +527,13 @@ namespace DiscordClone.Api.Hubs
             if (_lastSoundAt.TryGetValue(Context.ConnectionId, out var last)
                 && (DateTime.UtcNow - last).TotalSeconds < 2)
                 return;
+            // Yalnızca soundboard'a yüklenmiş sesler çalınabilir; rastgele bir internet
+            // adresi herkesin tarayıcısına çaldırılamaz (IP sızması, aşırı yüksek ses).
+            if (string.IsNullOrEmpty(soundUrl) || soundUrl.Length > 500
+                || !await _db.UserSounds.AnyAsync(s => s.Url == soundUrl && !s.IsDeleted))
+                return;
+            soundName = (soundName ?? "").Length > 80 ? soundName![..80] : soundName ?? "";
+
             _lastSoundAt[Context.ConnectionId] = DateTime.UtcNow;
 
             var username = Context.User?.Identity?.Name ?? "";
@@ -659,13 +699,15 @@ namespace DiscordClone.Api.Hubs
         // Mesaj düzenleme
         public async Task EditMessage(long messageId, string newText)
         {
-            var username = Context.User?.Identity?.Name;
-            if (username == null) return;
+            var userId = Context.UserIdentifier;
+            if (string.IsNullOrEmpty(userId)) return;
 
             newText = (newText ?? string.Empty).Trim();
             if (newText.Length == 0 || newText.Length > MaxEditLength) return;
 
-            var msg = await _db.Messages.FirstOrDefaultAsync(m => m.Id == messageId && m.Username == username && !m.IsDeleted);
+            // Sahiplik kullanıcı kimliğiyle: ad değişebildiği için eski adı alan biri
+            // başkasının mesajını düzenleyemesin
+            var msg = await _db.Messages.FirstOrDefaultAsync(m => m.Id == messageId && m.UserId == userId && !m.IsDeleted);
             if (msg == null) return;
             newText = ApplyWordFilter(newText, await _moderation.GetAsync(_db, msg.RoomId));
             if (msg.Text == newText) return;
@@ -685,7 +727,7 @@ namespace DiscordClone.Api.Hubs
             var userId = Context.UserIdentifier;
 
             // Kendi mesajı → serbest. Değilse: odada owner/moderator ise silebilir.
-            var isOwnMessage = msg.UserId == userId || msg.Username == Context.User?.Identity?.Name;
+            var isOwnMessage = !string.IsNullOrEmpty(userId) && msg.UserId == userId;
             if (!isOwnMessage)
             {
                 var room = await _db.Rooms.FirstOrDefaultAsync(r => r.Name == msg.RoomId);
@@ -869,7 +911,7 @@ namespace DiscordClone.Api.Hubs
                 replyToId = directMessage.ReplyToId,
                 senderUsername = sender?.Username,
                 senderAvatarId = sender?.AvatarId,
-                senderCustomStatus = sender?.CustomStatus
+                senderCustomStatus = sender?.CustomStatus == "invisible" ? "offline" : sender?.CustomStatus
             };
 
         // Alıcıya ve gönderene mesajı gönder (Eğer online iseler)
@@ -884,7 +926,8 @@ namespace DiscordClone.Api.Hubs
         public async Task SendDirectFileMessage(string receiverId, string fileUrl, string fileName)
         {
             var senderId = Context.UserIdentifier;
-            if (string.IsNullOrEmpty(senderId) || string.IsNullOrWhiteSpace(fileUrl)) return;
+            if (string.IsNullOrEmpty(senderId) || !StorageUrls.IsOurs(fileUrl)) return;
+            fileName = StorageUrls.CleanFileName(fileName);
             await EnsureCanDirectMessageAsync(senderId, receiverId);
 
             var sender = await _db.Users.FindAsync(senderId);
@@ -917,7 +960,7 @@ namespace DiscordClone.Api.Hubs
                 fileName = directMessage.FileName,
                 senderUsername = sender?.Username,
                 senderAvatarId = sender?.AvatarId,
-                senderCustomStatus = sender?.CustomStatus
+                senderCustomStatus = sender?.CustomStatus == "invisible" ? "offline" : sender?.CustomStatus
             };
 
             await Clients.Users(new[] { senderId, receiverId }).SendAsync("ReceiveDirectMessage", dmData);
@@ -975,6 +1018,10 @@ namespace DiscordClone.Api.Hubs
             var username = Context.User?.Identity?.Name;
             if (string.IsNullOrEmpty(userId) || string.IsNullOrEmpty(username)) return;
             if (string.IsNullOrWhiteSpace(emoji) || emoji.Length > 16) return;
+
+            // Tepki yalnızca katılınan odadaki ve o odaya ait bir mesaja verilebilir
+            if (!await CanPostAsync(roomId, userId, await _moderation.GetAsync(_db, roomId))) return;
+            if (!await _db.Messages.AnyAsync(m => m.Id == messageId && m.RoomId == roomId && !m.IsDeleted)) return;
 
             var existing = await _db.MessageReactions
                 .FirstOrDefaultAsync(r => r.MessageId == messageId && r.UserId == userId && r.Emoji == emoji);
@@ -1185,7 +1232,7 @@ namespace DiscordClone.Api.Hubs
         {
             var username = Context.User?.Identity?.Name;
             if (string.IsNullOrEmpty(username)) return;
-
+            if (!_userConnections.TryGetValue(Context.ConnectionId, out var current) || current != roomId) return;
             await Clients.OthersInGroup(roomId).SendAsync("RoomUserTyping", username);
         }
 
