@@ -633,11 +633,7 @@ html.reduce-motion .live-dot::after { animation: none; opacity: 0; }
   transition: transform 700ms var(--ease-out-expo);
   pointer-events: none;
 }
-@media (hover: hover) {
-  .btn-primary:hover::after {
-    transform: translateX(120%);
-  }
-}
+
 
 /* Form alanlari: odakta vurgu rengiyle yumusak bir hale */
 .sm-input {
@@ -815,8 +811,7 @@ html.reduce-motion *::after {
 }
 @media (hover: hover) {
   .btn-fx:hover {
-    transform: translateY(-2px) scale(1.015);
-    filter: brightness(1.06);
+    filter: brightness(1.08);
   }
 }
 .btn-fx:active {
@@ -832,7 +827,7 @@ html.reduce-motion *::after {
   100% { opacity: 1; }
 }
 .clock-colon {
-  animation: clockColon 2s ease-in-out infinite;
+  opacity: 0.6;
 }
 
 @keyframes textShine {
@@ -1135,12 +1130,8 @@ html.reduce-motion .badge-shine { display: none; }
   color: transparent;
 }
 /* Mesaj kutusundaki soundboard dugmesi: her zaman renkli, yavasca nefes alir */
-.sb-trigger {
-  color: var(--sb-from);
-  filter: drop-shadow(0 0 6px rgba(var(--sb-rgb), 0.55));
-  animation: sb-breathe 2.8s ease-in-out infinite;
-}
-.sb-trigger:hover { color: var(--sb-to); }
+.sb-trigger { color: var(--color-text-muted); }
+.sb-trigger:hover { color: var(--sb-from); }
 .sb-trigger[data-open="true"] {
   color: #fff;
   background-image: linear-gradient(135deg, var(--sb-from), var(--sb-to));
@@ -1212,11 +1203,11 @@ html.reduce-motion .badge-shine { display: none; }
   align-items: center;
   justify-content: center;
   font-size: 11px;
-  font-weight: 800;
+  font-weight: 600;
   line-height: 1;
   color: #fff;
   background: #ef4444;
-  box-shadow: 0 0 0 2px var(--color-bg-card, #12141d), 0 4px 12px rgba(239, 68, 68, 0.35);
+  box-shadow: 0 0 0 2px var(--color-bg-card, #12141d);
   font-variant-numeric: tabular-nums;
   animation: sm-pop 0.3s var(--ease-out-expo) both;
   transition: opacity 150ms ease;

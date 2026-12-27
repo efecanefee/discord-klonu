@@ -102,7 +102,7 @@ const UserPopoverCard: React.FC<UserPopoverCardProps> = ({
           )}
         </AnimatePresence>
         <div className="mt-2">
-          <div className="text-white font-bold text-[15px] truncate flex items-center gap-1.5">
+          <div className="text-white font-semibold text-[15px] truncate flex items-center gap-1.5">
             {user.username}
             {badge && <span title={badge.label}>{badge.icon}</span>}
           </div>
@@ -127,7 +127,7 @@ const UserPopoverCard: React.FC<UserPopoverCardProps> = ({
 
         {profile?.bio && (
           <div className="mt-2.5">
-            <div className="text-[10px] font-bold uppercase tracking-wider text-white/40">Hakkımda</div>
+            <div className="text-[10px] font-medium text-white/40">Hakkımda</div>
             <p className="mt-0.5 text-[12px] leading-snug text-white/80 whitespace-pre-wrap break-words line-clamp-4">{profile.bio}</p>
           </div>
         )}
@@ -166,7 +166,7 @@ const UserPopoverCard: React.FC<UserPopoverCardProps> = ({
           <>
             <div className="mt-3 flex items-center gap-2">
               <div className="h-px flex-1 bg-white/10" />
-              <span className="text-[9px] uppercase tracking-widest text-white/30">Yönetim</span>
+              <span className="text-[9px] text-white/30">Yönetim</span>
               <div className="h-px flex-1 bg-white/10" />
             </div>
             <div className="mt-2 space-y-1.5">

@@ -970,9 +970,9 @@ const TextChatRoom: React.FC<TextChatRoomProps> = ({ username, avatarId = 'defau
                 <div className="absolute inset-0 z-[100] bg-black/60 backdrop-blur-sm flex items-center justify-center border-4 border-dashed border-primary-main/50 m-4 rounded-3xl pointer-events-none">
                     <div className="flex flex-col items-center gap-4 text-white">
                         <div className="w-20 h-20 bg-primary-main/20 rounded-full flex items-center justify-center">
-                            <FileText size={40} className="text-primary-main animate-bounce" />
+                            <FileText size={40} className="text-primary-main" />
                         </div>
-                        <h2 className="text-3xl font-bold">Dosyaları Buraya Bırak</h2>
+                        <h2 className="text-3xl font-semibold">Dosyaları Buraya Bırak</h2>
                         <p className="text-white/70">{MAX_UPLOAD_LABEL}'a kadar resim veya belge yükleyebilirsin</p>
                     </div>
                 </div>
@@ -1001,18 +1001,18 @@ const TextChatRoom: React.FC<TextChatRoomProps> = ({ username, avatarId = 'defau
                         </div>
                     </div>
 
-                    <div className="flex flex-wrap items-center gap-2">
+                    <div className="flex w-full sm:w-auto flex-nowrap sm:flex-wrap items-center justify-end gap-1.5 sm:gap-2">
                         {/* Kanallar (yalnızca mobil) */}
                         <button onClick={() => setShowMobileChannels(true)} title="Kanallar"
-                            className="md:hidden flex items-center justify-center p-2.5 rounded-xl border bg-bg-base border-border-main text-text-muted hover:text-primary-main hover:border-primary-main/40 transition-colors cursor-pointer">
+                            className="md:hidden flex items-center justify-center p-2 sm:p-2.5 rounded-xl border bg-bg-base border-border-main text-text-muted hover:text-primary-main hover:border-primary-main/40 transition-colors cursor-pointer">
                             <Hash size={18} />
                         </button>
 
                         {/* Üyeler (yalnızca mobil) */}
                         <button onClick={() => setShowMobileMembers(true)} title="Odaya Katılanlar"
-                            className="md:hidden flex items-center justify-center p-2.5 rounded-xl border bg-bg-base border-border-main text-text-muted hover:text-primary-main hover:border-primary-main/40 transition-colors cursor-pointer relative">
+                            className="md:hidden flex items-center justify-center p-2 sm:p-2.5 rounded-xl border bg-bg-base border-border-main text-text-muted hover:text-primary-main hover:border-primary-main/40 transition-colors cursor-pointer relative">
                             <Users size={18} />
-                            <span className="absolute -top-1.5 -right-1.5 min-w-[18px] h-[18px] px-1 flex items-center justify-center rounded-full bg-primary-main text-white text-[10px] font-bold">
+                            <span className="absolute -top-1.5 -right-1.5 min-w-[18px] h-[18px] px-1 flex items-center justify-center rounded-full bg-primary-main text-white text-[10px] font-semibold">
                                 {merged.length || 1}
                             </span>
                         </button>
@@ -1032,7 +1032,7 @@ const TextChatRoom: React.FC<TextChatRoomProps> = ({ username, avatarId = 'defau
                         {/* Davet linkini kopyala */}
                         {roomInfo?.roomCode && (
                             <button onClick={handleCopyInviteLink} title="Davet linkini kopyala"
-                                className="flex items-center justify-center p-2.5 rounded-xl border bg-bg-base border-border-main text-text-muted hover:text-primary-main hover:border-primary-main/40 transition-colors cursor-pointer">
+                                className="flex items-center justify-center p-2 sm:p-2.5 rounded-xl border bg-bg-base border-border-main text-text-muted hover:text-primary-main hover:border-primary-main/40 transition-colors cursor-pointer">
                                 {inviteLinkCopied ? <Check size={18} className="text-emerald-400" /> : <Link2 size={18} />}
                             </button>
                         )}
@@ -1040,7 +1040,7 @@ const TextChatRoom: React.FC<TextChatRoomProps> = ({ username, avatarId = 'defau
                         {/* Oda ayarları — kurucu ve moderatörler (açıklama yalnızca kurucuda) */}
                         {roomDbId > 0 && canManageRoom && (
                             <button onClick={() => setShowRoomSettings(true)} title="Oda ayarları"
-                                className="flex items-center justify-center p-2.5 rounded-xl border bg-bg-base border-border-main text-text-muted hover:text-primary-main hover:border-primary-main/40 transition-colors cursor-pointer">
+                                className="flex items-center justify-center p-2 sm:p-2.5 rounded-xl border bg-bg-base border-border-main text-text-muted hover:text-primary-main hover:border-primary-main/40 transition-colors cursor-pointer">
                                 <Settings size={18} />
                             </button>
                         )}
@@ -1048,14 +1048,14 @@ const TextChatRoom: React.FC<TextChatRoomProps> = ({ username, avatarId = 'defau
                         {/* Sunucudan kalıcı çıkış — üyelik/bağ verisi silinir (owner hariç, topluluk odaları) */}
                         {roomDbId > 0 && myRole !== 'owner' && (
                             <button onClick={handleLeaveServer} title="Sunucudan çık ve verileri kendimden sil (üyelik silinir, sunucu listenden kaybolur)"
-                                className="flex items-center gap-2 px-4 py-2.5 bg-bg-base hover:bg-red-500/10 text-text-muted hover:text-red-500 border border-border-main hover:border-red-500/30 rounded-xl text-sm font-semibold transition-colors cursor-pointer">
+                                className="flex items-center gap-2 px-2.5 sm:px-4 py-2 sm:py-2.5 bg-bg-base hover:bg-red-500/10 text-text-muted hover:text-red-500 border border-border-main hover:border-red-500/30 rounded-xl text-sm font-semibold transition-colors cursor-pointer">
                                 <DoorOpen size={17} /><span className="hidden lg:inline">Sunucudan Çık ve Verileri Kendimden Sil</span><span className="hidden sm:inline lg:hidden">Sunucudan Çık</span>
                             </button>
                         )}
 
                         {/* Ayrıl (lobiye dön — üyelik korunur) */}
                         <button onClick={onLeave}
-                            className="flex items-center gap-2 px-4 py-2.5 bg-bg-base hover:bg-red-500/10 text-text-muted hover:text-red-500 border border-border-main hover:border-red-500/30 rounded-xl text-sm font-semibold transition-colors cursor-pointer">
+                            className="flex items-center gap-2 px-2.5 sm:px-4 py-2 sm:py-2.5 bg-bg-base hover:bg-red-500/10 text-text-muted hover:text-red-500 border border-border-main hover:border-red-500/30 rounded-xl text-sm font-semibold transition-colors cursor-pointer">
                             <LogOut size={17} /><span className="hidden sm:inline">Ayrıl</span>
                         </button>
                     </div>
@@ -1092,7 +1092,7 @@ const TextChatRoom: React.FC<TextChatRoomProps> = ({ username, avatarId = 'defau
                             fixed top-0 left-0 h-[100dvh] w-[80%] max-w-xs z-50 border-r transition-transform duration-300 ease-out
                             ${showMobileChannels ? 'flex translate-x-0' : 'flex -translate-x-full md:translate-x-0'}`}>
                         <div className="p-4 border-b border-border-main bg-bg-surface/30 flex items-center justify-between">
-                            <h3 className="text-xs font-semibold text-text-muted uppercase tracking-wider flex items-center gap-2"><Hash size={14} /> Kanallar</h3>
+                            <h3 className="text-xs font-semibold text-text-muted flex items-center gap-2"><Hash size={14} /> Kanallar</h3>
                             <div className="flex items-center gap-1">
                                 {canManageRoom && (
                                     <button onClick={() => setShowAddChannel(v => !v)} title="Kanal ekle"
@@ -1132,7 +1132,7 @@ const TextChatRoom: React.FC<TextChatRoomProps> = ({ username, avatarId = 'defau
 
                             {/* Metin kanalları */}
                             <div className="space-y-1">
-                                <div className="text-[10px] font-semibold uppercase tracking-wider text-text-muted/70 px-1.5 mb-1">Metin Kanalları</div>
+                                <div className="text-[10px] font-semibold text-text-muted/70 px-1.5 mb-1">Metin Kanalları</div>
                                 {textChannels.map(ch => (
                                     <div key={ch.id} className="group relative">
                                         <button onClick={() => switchChannel(ch)}
@@ -1156,7 +1156,7 @@ const TextChatRoom: React.FC<TextChatRoomProps> = ({ username, avatarId = 'defau
                             {/* Ses kanalları */}
                             {voiceChannels.length > 0 && (
                                 <div className="space-y-1">
-                                    <div className="text-[10px] font-semibold uppercase tracking-wider text-text-muted/70 px-1.5 mb-1">Ses Kanalları</div>
+                                    <div className="text-[10px] font-semibold text-text-muted/70 px-1.5 mb-1">Ses Kanalları</div>
                                     {voiceChannels.map(ch => {
                                         const connected = voice.activeVoiceKey === ch.messageKey;
                                         return (
@@ -1246,7 +1246,7 @@ const TextChatRoom: React.FC<TextChatRoomProps> = ({ username, avatarId = 'defau
                             {visibleMessages.length === 0 && (
                                 <div className="absolute inset-0 flex items-center justify-center flex-col gap-4 pointer-events-none">
                                     <div className="p-4 bg-bg-surface rounded-2xl border border-border-main shadow-sm"><Send size={32} className="text-text-muted" /></div>
-                                    <span className="text-text-muted font-medium text-sm">İlk mesajı sen gönder...</span>
+                                    <span className="text-text-muted font-medium text-sm">Henüz mesaj yok</span>
                                 </div>
                             )}
                             <div className="space-y-6">
@@ -1256,7 +1256,7 @@ const TextChatRoom: React.FC<TextChatRoomProps> = ({ username, avatarId = 'defau
                                         const unreadDivider = msg.serverId != null && msg.serverId === firstUnreadId && (
                                             <div key={`unread-${msg.id}`} className="flex items-center gap-3 my-3" aria-label="Yeni mesajlar">
                                                 <div className="flex-1 h-px bg-red-400/50" />
-                                                <span className="text-[10px] font-bold uppercase tracking-wider text-red-400">Yeni Mesajlar</span>
+                                                <span className="text-[10px] font-medium text-red-400">Yeni Mesajlar</span>
                                                 <div className="flex-1 h-px bg-red-400/50" />
                                             </div>
                                         );
@@ -1281,7 +1281,7 @@ const TextChatRoom: React.FC<TextChatRoomProps> = ({ username, avatarId = 'defau
                                             <motion.div {...messageMotion}
                                                 className={`flex w-full ${isMine ? 'justify-end' : 'justify-start'}`}>
                                                 <div className={`flex max-w-[85%] sm:max-w-[75%] gap-3 ${isMine ? 'flex-row-reverse' : 'flex-row'}`}>
-                                                    <div className="w-10 h-10 mt-1 rounded-full bg-bg-surface flex flex-shrink-0 items-center justify-center border-2 border-primary-main shadow-[0_0_10px_rgba(var(--accent-rgb),0.2)] overflow-hidden text-xl">
+                                                    <div className="w-10 h-10 mt-1 rounded-full bg-bg-surface flex flex-shrink-0 items-center justify-center border-2 border-primary-main overflow-hidden text-xl">
                                                         {renderAvatar(msg.avatarId || (isMine ? avatarId : 'default'))}
                                                     </div>
                                                     <div className={`flex flex-col ${isMine ? 'items-end' : 'items-start'}`}>
@@ -1398,7 +1398,7 @@ const TextChatRoom: React.FC<TextChatRoomProps> = ({ username, avatarId = 'defau
                             fixed top-0 right-0 h-[100dvh] w-[85%] max-w-xs z-50 border-l transition-transform duration-300 ease-out
                             ${showMobileMembers ? 'flex translate-x-0' : 'flex translate-x-full md:translate-x-0'}`}>
                         <div className="p-5 border-b border-border-main bg-bg-surface/30">
-                            <h3 className="text-xs font-semibold text-text-muted uppercase tracking-wider flex items-center justify-between gap-2">
+                            <h3 className="text-xs font-semibold text-text-muted flex items-center justify-between gap-2">
                                 <span className="flex items-center gap-2"><Users size={14} /> Odaya Katılanlar</span>
                                 <div className="flex items-center gap-2">
                                     <span className="bg-bg-surface px-2.5 py-1 rounded-[8px] border border-border-main text-text-main font-semibold text-[12px]">
@@ -1415,7 +1415,7 @@ const TextChatRoom: React.FC<TextChatRoomProps> = ({ username, avatarId = 'defau
                             <div className="space-y-2">
                                 <div className="flex items-center gap-2 px-1">
                                     <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" style={{ boxShadow: '0 0 6px rgba(16,185,129,0.8)' }} />
-                                    <span className="text-[11px] font-semibold uppercase tracking-wider text-emerald-400/90">Çevrimiçi — {onlineMembers.length}</span>
+                                    <span className="text-[11px] font-semibold text-emerald-400/90">Çevrimiçi — {onlineMembers.length}</span>
                                 </div>
                                 <AnimatePresence>
                                     {onlineMembers.map(renderMemberRow)}
@@ -1427,7 +1427,7 @@ const TextChatRoom: React.FC<TextChatRoomProps> = ({ username, avatarId = 'defau
                                 <div className="space-y-2">
                                     <div className="flex items-center gap-2 px-1">
                                         <span className="w-1.5 h-1.5 rounded-full bg-gray-500" />
-                                        <span className="text-[11px] font-semibold uppercase tracking-wider text-text-muted">Çevrimdışı — {offlineMembers.length}</span>
+                                        <span className="text-[11px] font-semibold text-text-muted">Çevrimdışı — {offlineMembers.length}</span>
                                     </div>
                                     <AnimatePresence>
                                         {offlineMembers.map(renderMemberRow)}
@@ -1472,7 +1472,7 @@ const TextChatRoom: React.FC<TextChatRoomProps> = ({ username, avatarId = 'defau
                         <input type="text" ref={messageInputElRef} value={messageInput} onChange={handleInputChange}
                             onKeyDown={handleInputKeyDown} onPaste={pastedImage.onPaste}
                             onBlur={() => setMentionQuery(null)}
-                            placeholder={isUploading ? "Dosya yükleniyor..." : slowMode.secondsLeft > 0 ? `Yavaş mod: ${slowMode.secondsLeft} sn bekle` : "Sohbete mesajını yaz..."} disabled={isUploading}
+                            placeholder={isUploading ? "Dosya yükleniyor..." : slowMode.secondsLeft > 0 ? `Yavaş mod: ${slowMode.secondsLeft} sn bekle` : "Mesaj yaz"} disabled={isUploading}
                             className="w-full min-w-0 bg-transparent px-2 sm:px-3 py-3.5 placeholder:text-text-muted text-text-main focus:outline-none text-[15px] flex-1" autoFocus />
 
                         <button type="submit" disabled={(!messageInput.trim() && !pastedImage.file) || isUploading || slowMode.secondsLeft > 0}

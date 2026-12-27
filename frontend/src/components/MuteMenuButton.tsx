@@ -57,7 +57,7 @@ const MuteMenuButton: React.FC<MuteMenuButtonProps> = ({ muteKey, targetLabel, m
 
             <AnchoredPanel open={open} anchorRef={buttonRef} onClose={() => setOpen(false)} width={250}>
                 <div className="px-4 pt-3 pb-2 border-b border-white/5">
-                    <div className="text-sm font-bold text-text-main">{targetLabel} sustur</div>
+                    <div className="text-sm font-semibold text-text-main">{targetLabel} sustur</div>
                     <div className="mt-0.5 text-[11px] leading-snug text-text-muted">
                         {muted
                             ? formatUntil(prefs.mutes[muteKey] ?? null)

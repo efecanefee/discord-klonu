@@ -26,7 +26,7 @@ const ColorRow: React.FC<{ label: string; value: string; onChange: (c: string) =
     <div className="flex flex-wrap items-center gap-1.5">
       {PROFILE_SWATCHES.map(c => (
         <button key={c} type="button" onClick={() => onChange(c)} title={c} aria-label={`${label}: ${c}`}
-          className={`w-6 h-6 rounded-full transition-transform hover:scale-110 ${value.toLowerCase() === c ? 'ring-2 ring-white ring-offset-2 ring-offset-bg-surface scale-110' : ''}`}
+          className={`w-6 h-6 rounded-full transition-transform ${value.toLowerCase() === c ? 'ring-2 ring-white ring-offset-2 ring-offset-bg-surface scale-110' : ''}`}
           style={{ background: c }} />
       ))}
       <label title="Özel renk" className="relative w-6 h-6 rounded-full cursor-pointer overflow-hidden border border-dashed border-white/30 hover:border-white/60 flex items-center justify-center"
@@ -191,7 +191,7 @@ const ProfileModal: React.FC<ProfileModalProps> = ({
           {/* Sol Panel: Form ve Seçim */}
           <div className="flex-1 p-4 sm:p-6 border-b md:border-b-0 md:border-r border-panel-line">
             <div className="flex items-center justify-between mb-6">
-              <h2 className="text-xl font-bold text-text-main flex items-center gap-2">
+              <h2 className="text-xl font-semibold text-text-main flex items-center gap-2">
                 <UserCircle className="text-primary-main" />
                 Profili Düzenle
               </h2>
@@ -209,7 +209,7 @@ const ProfileModal: React.FC<ProfileModalProps> = ({
             <div className="space-y-4 mb-6">
               <div className="flex gap-3">
                 <div className="flex-1 space-y-1">
-                  <label className="text-xs text-text-muted uppercase tracking-wider font-semibold">Ad</label>
+                  <label className="text-xs text-text-muted font-semibold">Ad</label>
                   <input
                     type="text"
                     value={firstName}
@@ -219,7 +219,7 @@ const ProfileModal: React.FC<ProfileModalProps> = ({
                   />
                 </div>
                 <div className="flex-1 space-y-1">
-                  <label className="text-xs text-text-muted uppercase tracking-wider font-semibold">Soyad</label>
+                  <label className="text-xs text-text-muted font-semibold">Soyad</label>
                   <input
                     type="text"
                     value={lastName}
@@ -231,7 +231,7 @@ const ProfileModal: React.FC<ProfileModalProps> = ({
               </div>
 
               <div className="space-y-1">
-                <label className="text-xs text-text-muted uppercase tracking-wider font-semibold">Kullanıcı Adı</label>
+                <label className="text-xs text-text-muted font-semibold">Kullanıcı Adı</label>
                 <div className="relative">
                   <User className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-text-muted" />
                   <input
@@ -247,7 +247,7 @@ const ProfileModal: React.FC<ProfileModalProps> = ({
 
               <div className="space-y-1">
                 <div className="flex items-baseline justify-between">
-                  <label className="text-xs text-text-muted uppercase tracking-wider font-semibold">Hakkımda</label>
+                  <label className="text-xs text-text-muted font-semibold">Hakkımda</label>
                   <span className={`text-[10px] tabular-nums ${bio.length > MAX_BIO_LENGTH - 20 ? 'text-amber-400' : 'text-text-muted'}`}>{bio.length}/{MAX_BIO_LENGTH}</span>
                 </div>
                 <textarea
@@ -256,19 +256,19 @@ const ProfileModal: React.FC<ProfileModalProps> = ({
                   rows={2}
                   onChange={(e) => setBio(e.target.value)}
                   className="w-full resize-none bg-bg-base border border-panel-line rounded-xl px-4 py-2.5 text-text-main outline-none focus:border-primary-main transition-colors text-sm"
-                  placeholder="Kendinden kısaca bahset..."
+                  placeholder="Kendinden kısaca bahset"
                 />
               </div>
 
               <div className="space-y-3 p-3 rounded-2xl bg-bg-base/60 border border-panel-line">
-                <label className="text-xs text-text-muted uppercase tracking-wider font-semibold flex items-center gap-1.5"><Palette size={13} /> Profil Renkleri</label>
+                <label className="text-xs text-text-muted font-semibold flex items-center gap-1.5"><Palette size={13} /> Profil Renkleri</label>
                 <ColorRow label="Banner" value={bannerColor} onChange={setBannerColor} />
                 <ColorRow label="Vurgu" value={accentColor} onChange={setAccentColor} />
               </div>
             </div>
 
             <div className="space-y-2">
-              <label className="text-xs text-text-muted uppercase tracking-wider font-semibold">Avatar Seçimi</label>
+              <label className="text-xs text-text-muted font-semibold">Avatar Seçimi</label>
               <div className="grid grid-cols-3 gap-3">
                 {AVATARS.map((avatar) => (
                   <button
@@ -276,8 +276,8 @@ const ProfileModal: React.FC<ProfileModalProps> = ({
                     onClick={() => setAvatarId(avatar.id)}
                     className={`relative rounded-full flex items-center justify-center transition-all overflow-hidden aspect-square text-4xl bg-bg-base ${
                       avatarId === avatar.id
-                        ? 'border-2 border-primary-main shadow-[0_0_20px_rgba(var(--accent-rgb),0.5)] scale-[1.02] z-10'
-                        : 'border-2 border-transparent hover:border-primary-main/50 hover:scale-[1.02]'
+                        ? 'border-2 border-primary-main scale-[1.02] z-10'
+                        : 'border-2 border-transparent hover:border-primary-main/50'
                     }`}
                   >
                     {renderAvatar(avatar.id)}
@@ -289,8 +289,8 @@ const ProfileModal: React.FC<ProfileModalProps> = ({
                   title="Kendi fotoğrafını yükle"
                   className={`relative rounded-full flex items-center justify-center transition-all overflow-hidden aspect-square bg-bg-base ${
                     isCustomAvatar(avatarId)
-                      ? 'border-2 border-primary-main shadow-[0_0_20px_rgba(var(--accent-rgb),0.5)] scale-[1.02] z-10'
-                      : 'border-2 border-dashed border-panel-line hover:border-primary-main/50 hover:scale-[1.02]'
+                      ? 'border-2 border-primary-main scale-[1.02] z-10'
+                      : 'border-2 border-dashed border-panel-line hover:border-primary-main/50'
                   }`}
                 >
                   {isUploadingPhoto ? (
@@ -300,7 +300,7 @@ const ProfileModal: React.FC<ProfileModalProps> = ({
                   ) : (
                     <div className="flex flex-col items-center gap-1 text-text-muted">
                       <Upload size={20} />
-                      <span className="text-[9px] font-semibold uppercase tracking-wide">Yükle</span>
+                      <span className="text-[9px] font-semibold">Yükle</span>
                     </div>
                   )}
                 </button>
@@ -321,7 +321,7 @@ const ProfileModal: React.FC<ProfileModalProps> = ({
               <X size={20} />
             </button>
             
-            <h3 className="text-sm font-semibold text-text-muted mb-6 uppercase tracking-widest w-full text-center">Canlı Önizleme</h3>
+            <h3 className="text-sm font-semibold text-text-muted mb-6 w-full text-center">Canlı Önizleme</h3>
             
             {/* Mesaj Balonu Önizlemesi */}
             <div className="w-full mb-8">
@@ -348,7 +348,7 @@ const ProfileModal: React.FC<ProfileModalProps> = ({
                   style={{ boxShadow: `0 0 0 2px ${accentColor || 'var(--accent)'}` }}>
                   {renderAvatar(avatarId)}
                 </div>
-                <div className="mt-2 text-sm font-bold text-text-main truncate">{debouncedUsername || 'kullanici_adi'}</div>
+                <div className="mt-2 text-sm font-semibold text-text-main truncate">{debouncedUsername || 'kullanici_adi'}</div>
                 {(debouncedFirstName || debouncedLastName) && (
                   <div className="text-[11px] text-text-muted truncate">{`${debouncedFirstName} ${debouncedLastName}`.trim()}</div>
                 )}

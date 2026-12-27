@@ -56,7 +56,7 @@ const ClockPanel = memo(function ClockPanel({ compact = false }: ClockPanelProps
         transition={{ delay: 0.1, duration: 0.3, ease: 'easeOut' }}
         className="flex items-center justify-between px-5 py-3 bg-bg-surface/60 border border-white/10 rounded-3xl"
       >
-        <div className="flex items-baseline text-white font-bold text-[22px] tracking-tight tabular-nums leading-none">
+        <div className="flex items-baseline text-white font-semibold text-[22px] tracking-tight tabular-nums leading-none">
           <Digits value={hh} />
           <span className="clock-colon text-primary-main mx-0.5">:</span>
           <Digits value={mm} />
@@ -77,8 +77,7 @@ const ClockPanel = memo(function ClockPanel({ compact = false }: ClockPanelProps
       className="relative shrink-0 p-5 glass-panel overflow-hidden"
     >
       {/* üst gradient çizgi — Sunucularım paneliyle aynı dil */}
-      <div className="absolute top-0 left-1/2 -translate-x-1/2 w-3/4 h-px bg-gradient-to-r from-transparent via-primary-main/40 to-transparent" />
-      <div className="flex items-baseline justify-center text-white font-bold text-[34px] tracking-tight tabular-nums leading-none">
+      <div className="flex items-baseline justify-center text-white font-semibold text-[34px] tracking-tight tabular-nums leading-none">
         <Digits value={hh} />
         <span className="clock-colon text-primary-main mx-1">:</span>
         <Digits value={mm} />

@@ -263,7 +263,7 @@ const PostItem = memo(function PostItem({ post, now, myUsername, isMine, onVote,
       </div>
       <div className="min-w-0 flex-1">
         <div className="flex items-baseline gap-1.5 pr-6">
-          <span className="truncate text-[12.5px] font-bold text-white">{post.username}</span>
+          <span className="truncate text-[12.5px] font-semibold text-white">{post.username}</span>
           {isPoll && <span className="shrink-0 text-[11px] text-white/45">bir oylama başlattı</span>}
           <span className="ml-auto shrink-0 text-[10px] text-white/30">{relTime(post.createdAt, now)}</span>
         </div>
@@ -538,13 +538,12 @@ const NotesFeed = memo(function NotesFeed({ username, userId, className = '' }: 
       transition={{ delay: 0.35, duration: 0.3, ease: 'easeOut' }}
       className={`relative flex flex-col overflow-hidden p-3 glass-panel ${className}`}
     >
-      <div className="absolute top-0 left-1/2 -translate-x-1/2 w-3/4 h-px bg-gradient-to-r from-transparent via-primary-main/40 to-transparent" />
 
       <div className="mb-2.5 flex items-center gap-2 px-1 pt-1">
         <div className="w-7 h-7 rounded-lg flex items-center justify-center" style={{ background: 'rgba(var(--accent-rgb),0.15)', border: '1px solid rgba(var(--accent-rgb),0.3)' }}>
           <MessageSquareText size={14} className="text-primary-main" />
         </div>
-        <h3 className="text-[13px] font-bold text-white leading-none">Notlar</h3>
+        <h3 className="text-[13px] font-semibold text-white leading-none">Notlar</h3>
         {upcoming > 0 && (
           <span className="ml-auto flex items-center gap-1 rounded-full bg-primary-main/15 px-2 py-0.5 text-[10px] font-semibold text-primary-main">
             <CalendarClock size={10} />

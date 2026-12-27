@@ -34,7 +34,6 @@ const Chip: React.FC<{ badge: BadgeHolder; live?: boolean; index: number }> = ({
         ? { color, borderColor: `${color}80`, background: `${color}0f` }
         : { color: '#fff', borderColor: `${color}66`, background: `linear-gradient(135deg, ${color}55 0%, ${color}22 100%)`, boxShadow: `0 0 12px -4px ${color}` }}
     >
-      {!live && <span aria-hidden className="badge-shine" />}
       <span aria-hidden>{badge.emoji}</span>
       <span className="truncate">{badge.title}</span>
       {live && <span className="w-1.5 h-1.5 rounded-full animate-pulse" style={{ background: color }} aria-label="canlı" />}
@@ -74,7 +73,7 @@ const WeeklyBadgesInner: React.FC<WeeklyBadgesProps> = ({ userId, showStats = tr
 
   return (
     <div className="mt-2.5" ref={boxRef}>
-      <div className="text-[10px] font-bold uppercase tracking-wider text-white/40">Haftalık Rozetler</div>
+      <div className="text-[10px] font-medium text-white/40">Haftalık Rozetler</div>
       {(data.earned.length > 0 || leading.length > 0) && (
         <div className="mt-1 flex flex-wrap gap-1">
           {data.earned.map((b, i) => <Chip key={`e-${b.key}`} badge={b} index={i} />)}

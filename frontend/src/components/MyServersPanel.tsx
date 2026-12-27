@@ -37,7 +37,6 @@ const MyServersPanel: React.FC<MyServersPanelProps> = ({ open, onToggle, refresh
   return (
     <div className="hidden md:flex flex-col min-h-0 w-full">
       {/* üst gradient çizgi */}
-      <div className="absolute top-0 left-1/2 -translate-x-1/2 w-3/4 h-px bg-gradient-to-r from-transparent via-primary-main/40 to-transparent" />
 
       {/* Baslik — tiklaninca acilir/kapanir */}
       <button
@@ -49,7 +48,7 @@ const MyServersPanel: React.FC<MyServersPanelProps> = ({ open, onToggle, refresh
             <Server size={16} className="text-primary-main" />
           </div>
           <div>
-            <h3 className="text-[14px] font-bold text-white leading-none">Sunucularım</h3>
+            <h3 className="text-[14px] font-semibold text-white leading-none">Sunucularım</h3>
             <span className="text-[11px] text-white/35">Katıldığın odalar</span>
           </div>
         </div>
@@ -118,7 +117,7 @@ const MyServersPanel: React.FC<MyServersPanelProps> = ({ open, onToggle, refresh
                     <div className="room-card-shadow" aria-hidden />
                     <div className="room-card-glow" aria-hidden />
                     {/* Sunucu simgesi — baş harf, role rengiyle */}
-                    <div className="relative w-10 h-10 rounded-xl flex items-center justify-center shrink-0 font-bold text-[15px] text-white"
+                    <div className="relative w-10 h-10 rounded-xl flex items-center justify-center shrink-0 font-semibold text-[15px] text-white"
                       style={{ background: `linear-gradient(135deg, ${rs.color} 0%, color-mix(in srgb, ${rs.color} 60%, transparent) 100%)` }}>
                       {room.name.charAt(0).toUpperCase()}
                     </div>

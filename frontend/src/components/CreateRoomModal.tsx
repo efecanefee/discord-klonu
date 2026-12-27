@@ -128,7 +128,6 @@ const CreateRoomModal: React.FC<CreateRoomModalProps> = ({
           onClick={(e) => e.stopPropagation()}
         >
           {/* Üst Gradient Çizgi */}
-          <div className="absolute top-0 left-1/2 -translate-x-1/2 w-3/4 h-px bg-gradient-to-r from-transparent via-primary-main/40 to-transparent" />
 
           {/* Header */}
           <div className="flex items-center justify-between p-6 pb-2">
@@ -144,7 +143,7 @@ const CreateRoomModal: React.FC<CreateRoomModalProps> = ({
                 <Plus size={20} className="text-primary-main" />
               </div>
               <div>
-                <h2 className="text-lg font-bold text-text-main">Yeni Oda Oluştur</h2>
+                <h2 className="text-lg font-semibold text-text-main">Yeni Oda Oluştur</h2>
                 <p className="text-xs text-text-muted">Arkadaşlarınla sohbet etmek için bir oda aç</p>
               </div>
             </div>
@@ -172,7 +171,7 @@ const CreateRoomModal: React.FC<CreateRoomModalProps> = ({
                   <Check size={28} className="text-[#10b981]" />
                 </div>
                 <div>
-                  <h3 className="text-base font-bold text-text-main">Oda oluşturuldu!</h3>
+                  <h3 className="text-base font-semibold text-text-main">Oda oluşturuldu</h3>
                   <p className="text-xs text-text-muted mt-1">
                     <span className="text-text-muted font-semibold">{createdRoom.name}</span> hazır.
                   </p>
@@ -180,7 +179,7 @@ const CreateRoomModal: React.FC<CreateRoomModalProps> = ({
               </div>
 
               <div className="space-y-2">
-                <label className="text-xs text-text-muted uppercase tracking-wider font-semibold flex items-center gap-1.5">
+                <label className="text-xs text-text-muted font-semibold flex items-center gap-1.5">
                   {createdRoom.isPrivate ? <Lock size={12} /> : <Globe size={12} />}
                   Oda Kodu
                 </label>
@@ -189,7 +188,7 @@ const CreateRoomModal: React.FC<CreateRoomModalProps> = ({
                   onClick={handleCopyCode}
                   className="w-full flex items-center justify-between gap-3 bg-bg-base border border-panel-line hover:border-primary-main/50 rounded-xl px-4 py-3.5 transition-colors group"
                 >
-                  <span className="text-2xl font-mono font-bold tracking-[0.3em] text-text-main">{createdRoom.roomCode}</span>
+                  <span className="text-2xl font-mono font-semibold tracking-[0.3em] text-text-main">{createdRoom.roomCode}</span>
                   <span className="flex items-center gap-1.5 text-xs text-text-muted group-hover:text-text-main transition-colors">
                     {copied ? <><Check size={14} className="text-[#10b981]" /> Kopyalandı</> : <><Copy size={14} /> Kopyala</>}
                   </span>
@@ -203,7 +202,7 @@ const CreateRoomModal: React.FC<CreateRoomModalProps> = ({
                 </button>
                 <p className="text-[11px] text-text-muted leading-relaxed">
                   {createdRoom.isPrivate
-                    ? 'Bu oda gizli. Sadece bu kodu ya da davet linkini bilenler odayı bulup katılabilir. Paylaşmayı unutma!'
+                    ? 'Bu oda gizli. Sadece bu kodu ya da davet linkini bilenler odayı bulup katılabilir. Kodu katılmasını istediğin kişilerle paylaş.'
                     : 'Oda herkese açık listede görünür. Kod ya da davet linkiyle de doğrudan katılınabilir.'}
                 </p>
               </div>
@@ -233,7 +232,7 @@ const CreateRoomModal: React.FC<CreateRoomModalProps> = ({
 
             {/* Oda Adı */}
             <div className="space-y-2">
-              <label className="text-xs text-text-muted uppercase tracking-wider font-semibold">
+              <label className="text-xs text-text-muted font-semibold">
                 Oda Adı <span className="text-red-400">*</span>
               </label>
               <div className="relative">
@@ -256,7 +255,7 @@ const CreateRoomModal: React.FC<CreateRoomModalProps> = ({
 
             {/* Kanallar — oda türü seçimi kaldırıldı; her oda metin + ses kanalıyla açılır */}
             <div className="space-y-2">
-              <label className="text-xs text-text-muted uppercase tracking-wider font-semibold">
+              <label className="text-xs text-text-muted font-semibold">
                 Kanallar
               </label>
               <div className="rounded-xl border border-panel-line bg-bg-base p-3 space-y-2.5">
@@ -286,7 +285,7 @@ const CreateRoomModal: React.FC<CreateRoomModalProps> = ({
 
             {/* Açıklama */}
             <div className="space-y-2">
-              <label className="text-xs text-text-muted uppercase tracking-wider font-semibold">
+              <label className="text-xs text-text-muted font-semibold">
                 Açıklama <span className="text-text-muted normal-case">(isteğe bağlı)</span>
               </label>
               <div className="relative">
@@ -313,7 +312,7 @@ const CreateRoomModal: React.FC<CreateRoomModalProps> = ({
                 disabled={isLoading}
                 className={`w-full flex items-center gap-3 p-3.5 rounded-xl border transition-all duration-200 text-left ${
                   isPrivate
-                    ? 'bg-primary-main/10 border-primary-main/50 shadow-[0_0_20px_rgba(var(--accent-rgb),0.15)]'
+                    ? 'bg-primary-main/10 border-primary-main/50'
                     : 'bg-bg-base border-panel-line hover:border-primary-main/30'
                 } disabled:opacity-50`}
               >
@@ -346,7 +345,6 @@ const CreateRoomModal: React.FC<CreateRoomModalProps> = ({
             <motion.button
               type="submit"
               disabled={isLoading || !name.trim()}
-              whileHover={!isLoading && name.trim() ? { scale: 1.02, y: -1 } : {}}
               whileTap={!isLoading && name.trim() ? { scale: 0.98 } : {}}
               className="w-full py-3.5 rounded-xl text-text-main font-semibold text-sm transition-all flex items-center justify-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
               style={{
@@ -372,7 +370,6 @@ const CreateRoomModal: React.FC<CreateRoomModalProps> = ({
           )}
 
           {/* Alt Gradient Çizgi */}
-          <div className="absolute bottom-0 left-1/2 -translate-x-1/2 w-2/3 h-px bg-gradient-to-r from-transparent via-primary-main/30 to-transparent" />
         </motion.div>
       </motion.div>
       )}
