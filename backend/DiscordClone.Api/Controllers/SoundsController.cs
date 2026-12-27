@@ -1,6 +1,7 @@
 using System.Security.Claims;
 using DiscordClone.Api.Data;
 using DiscordClone.Api.Models;
+using DiscordClone.Api.Services;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
@@ -86,7 +87,7 @@ namespace DiscordClone.Api.Controllers
             var name = (request.Name ?? "").Trim();
             var url = (request.Url ?? "").Trim();
             if (name.Length == 0 || name.Length > 32) return BadRequest("Ses adı 1-32 karakter olmalı.");
-            if (url.Length == 0 || url.Length > 500 || !url.StartsWith("http")) return BadRequest("Geçersiz ses adresi.");
+            if (url.Length > 500 || !StorageUrls.IsOurs(url)) return BadRequest("Geçersiz ses adresi.");
 
             var count = await _db.UserSounds.CountAsync(s => s.UserId == userId && !s.IsDeleted);
             if (count >= MaxSoundsPerUser) return BadRequest($"En fazla {MaxSoundsPerUser} ses yükleyebilirsin.");

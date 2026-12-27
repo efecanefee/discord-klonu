@@ -197,6 +197,7 @@ namespace DiscordClone.Api.Controllers
         /// Oda ara (kod veya isim ile)
         /// </summary>
         [HttpGet("search")]
+        [Microsoft.AspNetCore.RateLimiting.EnableRateLimiting("search")]
         public async Task<IActionResult> SearchRooms([FromQuery] string query)
         {
             if (string.IsNullOrWhiteSpace(query))
@@ -211,7 +212,22 @@ namespace DiscordClone.Api.Controllers
                 .FirstOrDefaultAsync();
             
             if (codeMatch != null)
+            {
+                // Kodu bilen odaya katılabilir: gizli odalara giriş yalnızca bu yoldan açılır
+                // (sohbet bağlantısı üye olmayanı gizli odaya almaz).
+                var me = CurrentUserId;
+                if (codeMatch.CreatedBy != "system" && me != null)
+                {
+                    if (await _db.RoomBans.AnyAsync(b => b.RoomId == codeMatch.Id && b.UserId == me))
+                        return Ok(Array.Empty<object>());
+                    if (!await _db.RoomMembers.AnyAsync(m => m.RoomId == codeMatch.Id && m.UserId == me))
+                    {
+                        _db.RoomMembers.Add(new RoomMember { RoomId = codeMatch.Id, UserId = me, Role = RoomRoles.Member });
+                        try { await _db.SaveChangesAsync(); } catch (DbUpdateException) { /* aynı anda iki istek */ }
+                    }
+                }
                 return Ok(new[] { codeMatch });
+            }
 
             // İsme göre ara (sadece açık odalar)
             var nameMatches = await _db.Rooms
@@ -265,6 +281,15 @@ namespace DiscordClone.Api.Controllers
         {
             var room = await _db.Rooms.FindAsync(roomId);
             if (room == null) return NotFound("Oda bulunamadı.");
+
+            // Gizli odanın kanalları (ve dolayısıyla adı, ses anahtarı) yalnızca üyelere görünür;
+            // yasaklı biri hiçbir odanın kanallarını alamaz.
+            if (room.CreatedBy != "system")
+            {
+                if (CurrentUserId == null) return Unauthorized();
+                if (await _db.RoomBans.AnyAsync(b => b.RoomId == roomId && b.UserId == CurrentUserId)) return Forbid();
+                if (room.IsPrivate && await _roomAuth.GetRoleAsync(roomId, CurrentUserId) == null) return Forbid();
+            }
 
             var channels = await _db.Channels
                 .Where(c => c.RoomId == roomId)

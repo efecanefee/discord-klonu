@@ -39,7 +39,8 @@ namespace DiscordClone.Api.Controllers
                     u.FirstName,
                     u.LastName,
                     u.AvatarId,
-                    u.CustomStatus,
+                    // Görünmez modda olan herkese çevrimdışı görünür
+                    CustomStatus = u.CustomStatus == "invisible" ? "offline" : u.CustomStatus,
                     u.CustomStatusMessage,
                     LastSeen = u.ShowLastSeen ? u.LastSeen : (DateTime?)null
                 })
@@ -95,6 +96,11 @@ namespace DiscordClone.Api.Controllers
             var user = await _db.Users.FirstOrDefaultAsync(u => u.Id == userId);
             if (user == null) return NotFound();
 
+            if (dto.CustomStatus is not ("online" or "idle" or "dnd" or "invisible"))
+                return BadRequest("Geçersiz durum.");
+            if (dto.CustomStatusMessage?.Length > 128)
+                return BadRequest("Durum mesajı en fazla 128 karakter olabilir.");
+
             user.CustomStatus = dto.CustomStatus;
             user.CustomStatusMessage = dto.CustomStatusMessage;
             user.LastSeen = DateTime.UtcNow;
@@ -102,10 +108,11 @@ namespace DiscordClone.Api.Controllers
             await _db.SaveChangesAsync();
 
             // Broadcast status to everyone
+            // Görünmez mod herkese çevrimdışı olarak yayınlanır
             await _hubContext.Clients.All.SendAsync("UserStatusChanged", new
             {
                 userId = user.Id,
-                status = user.CustomStatus,
+                status = user.CustomStatus == "invisible" ? "offline" : user.CustomStatus,
                 message = user.CustomStatusMessage,
                 lastSeen = user.ShowLastSeen ? user.LastSeen : (DateTime?)null
             });
@@ -129,7 +136,7 @@ namespace DiscordClone.Api.Controllers
             await _hubContext.Clients.All.SendAsync("UserStatusChanged", new
             {
                 userId = user.Id,
-                status = user.CustomStatus,
+                status = user.CustomStatus == "invisible" ? "offline" : user.CustomStatus,
                 message = user.CustomStatusMessage,
                 lastSeen = user.ShowLastSeen ? user.LastSeen : (DateTime?)null
             });
