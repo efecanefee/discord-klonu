@@ -1,3 +1,4 @@
+import { formatDayClock } from '../utils/timeFormat';
 import React, { useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { motion, AnimatePresence } from 'framer-motion';
@@ -19,7 +20,7 @@ interface PinnedMessagesButtonProps {
 const PANEL_WIDTH = 340;
 
 const formatDate = (ts: number) =>
-    new Date(ts).toLocaleString('tr-TR', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' });
+    formatDayClock(ts);
 
 // Oda başlığındaki 📌 butonu ve açılan "Sabitlenmiş Mesajlar" paneli.
 const PinnedMessagesButton: React.FC<PinnedMessagesButtonProps> = ({ pins, canPin, myUsername, onUnpin, onJump, className }) => {

@@ -114,6 +114,8 @@ namespace DiscordClone.Api.Data
             modelBuilder.Entity<User>()
                 .Property(u => u.Bio).HasColumnName("bio");
             modelBuilder.Entity<User>()
+                .Property(u => u.BannerUrl).HasColumnName("banner_url");
+            modelBuilder.Entity<User>()
                 .Property(u => u.PasswordChangedAt).HasColumnName("password_changed_at");
 
             modelBuilder.Entity<User>()

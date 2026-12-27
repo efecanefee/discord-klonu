@@ -1,3 +1,6 @@
+import { formatClock, formatDayClock } from '../utils/timeFormat';
+import ComposerInput from './ComposerInput';
+import ChatImage from './ChatImage';
 import React, { useState, useEffect, useRef, useCallback, useMemo } from 'react';
 import signalrService from '../services/signalrService';
 import { usePinnedMessages } from '../hooks/usePinnedMessages';
@@ -809,7 +812,7 @@ const ChatRoom: React.FC<ChatRoomProps> = ({ username, avatarId = 'default', roo
 
 
     // Yazıyor bildirimi — isTyping true iken tekrar gönderilmez (~2sn throttle)
-    const handleInputChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const handleInputChange = (e: React.ChangeEvent<HTMLTextAreaElement>) => {
         setMessageInput(e.target.value);
         // @mention autocomplete: caret'e göre aktif sorguyu çıkar
         const q = getActiveMentionQuery(e.target.value, e.target.selectionStart ?? e.target.value.length);
@@ -838,7 +841,7 @@ const ChatRoom: React.FC<ChatRoomProps> = ({ username, avatarId = 'default', roo
     };
 
     // Dropdown açıkken ok tuşları/Enter/Tab/Esc input'ta yakalanır
-    const handleInputKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
+    const handleInputKeyDown = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
         if (e.key === 'Escape' && pastedImage.file && mentionQuery === null) { pastedImage.clear(); return; }
         // Boş kutuda ↑ = son mesajını düzenle (Discord kısayolu)
         if (e.key === 'ArrowUp' && !messageInput && mentionQuery === null) {
@@ -1124,7 +1127,7 @@ const ChatRoom: React.FC<ChatRoomProps> = ({ username, avatarId = 'default', roo
         ? <Pin size={size} className="inline-block ml-1 -mt-0.5 text-primary-main anim-pop" aria-label="Sabitlenmiş" />
         : null;
 
-    const formatTime = (ts: number) => new Date(ts).toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit' });
+    const formatTime = (ts: number) => formatClock(ts);
 
     // Düz metin parçasında @mention'ları vurgular (odadaki adlarla sınırlı)
     const renderWithMentions = (chunk: string, key: string) => {
@@ -1156,7 +1159,7 @@ const ChatRoom: React.FC<ChatRoomProps> = ({ username, avatarId = 'default', roo
                 textParts.push(
                     <div key={`${keyPrefix}_img${match.index}`} className="my-2 max-w-[280px] sm:max-w-[400px]">
                         <a href={url} target="_blank" rel="noopener noreferrer" className="block w-fit">
-                            <img src={url} alt="Kullanıcı Eki" className="w-full h-auto max-h-64 rounded-lg border border-border-main object-contain bg-black/20" loading="lazy" />
+                            <ChatImage src={url} alt="Kullanıcı Eki" className="w-full h-auto max-h-64 rounded-lg border border-border-main object-contain bg-black/20" loading="lazy" />
                         </a>
                     </div>
                 );
@@ -1714,7 +1717,7 @@ const ChatRoom: React.FC<ChatRoomProps> = ({ username, avatarId = 'default', roo
                                                             })()}
 
                                                             <div className="relative group/msg" id={`compact-msg-${msg.id}`}>
-                                                                <div className={`px-3 py-2 rounded-xl shadow-sm text-[13px] leading-snug transition-opacity ${msg.pending ? 'opacity-60' : 'opacity-100'} ${editingMessageId != null && msg.serverId === editingMessageId ? 'msg-editing' : ''} ${isMine ? 'bg-[linear-gradient(135deg,var(--color-primary-main),var(--accent-fill-end))] text-white rounded-tr-sm' : containsMention(msg.text, username) ? 'bg-primary-main/20 border border-primary-main/50 text-text-main rounded-tl-sm' : 'bubble-in text-text-main rounded-tl-sm'}`}>
+                                                                <div className={`msg-text-sm px-3 py-2 rounded-xl shadow-sm text-[13px] leading-snug transition-opacity ${msg.pending ? 'opacity-60' : 'opacity-100'} ${editingMessageId != null && msg.serverId === editingMessageId ? 'msg-editing' : ''} ${isMine ? 'bg-[linear-gradient(135deg,var(--color-primary-main),var(--accent-fill-end))] text-white rounded-tr-sm' : containsMention(msg.text, username) ? 'bg-primary-main/20 border border-primary-main/50 text-text-main rounded-tl-sm' : 'bubble-in text-text-main rounded-tl-sm'}`}>
                                                                     {msg.fileUrl && <MessageFileAttachment fileUrl={msg.fileUrl} fileName={msg.fileName} onDark={isMine} />}
                                                                 {editingMessageId != null && msg.serverId === editingMessageId ? (
                                                                     <InlineMessageEditor value={editText} onChange={setEditText} onSave={handleSaveEdit} onCancel={handleCancelEdit} onDark={isMine} compact />
@@ -1725,7 +1728,7 @@ const ChatRoom: React.FC<ChatRoomProps> = ({ username, avatarId = 'default', roo
                                                                 <div className={`absolute -top-7 ${isMine ? 'right-0' : 'left-0'} opacity-0 group-hover/msg:opacity-100 transition-opacity duration-150 pointer-events-none z-10`}>
                                                                     <div className="px-2 py-1 rounded-lg text-[11px] font-medium whitespace-nowrap"
                                                                         style={{ background: 'rgba(0,0,0,0.75)', backdropFilter: 'blur(8px)', color: 'rgba(255,255,255,0.8)', border: '1px solid rgba(255,255,255,0.1)' }}>
-                                                                        {new Date(msg.timestamp).toLocaleString('tr-TR', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' })}
+                                                                        {formatDayClock(msg.timestamp)}
                                                                         {msg.isEdited && ' (Düzenlendi)'}
                                                                         {msg.pending && ' · gönderiliyor...'}
                                                                     </div>
@@ -1780,7 +1783,7 @@ const ChatRoom: React.FC<ChatRoomProps> = ({ username, avatarId = 'default', roo
                                         </button>
                                         <button type="button" onClick={() => fileInputRef.current?.click()} className="p-2.5 text-text-muted hover:text-text-main cursor-pointer min-w-[44px] min-h-[44px] flex items-center justify-center"><Paperclip size={20} /></button>
                                         <input type="file" ref={fileInputRef} className="hidden" onChange={handleFileInputChange} />
-                                        <input type="text" value={messageInput} onChange={handleInputChange}
+                                        <ComposerInput value={messageInput} onChange={handleInputChange}
                                             onKeyDown={handleInputKeyDown} onPaste={pastedImage.onPaste} onBlur={() => setMentionQuery(null)}
                                             placeholder={isUploading ? "Yükleniyor..." : slowMode.secondsLeft > 0 ? `Yavaş mod: ${slowMode.secondsLeft} sn` : "Mesaj yaz..."} disabled={isUploading}
                                             className="flex-1 bg-bg-surface border border-border-main rounded-xl px-3 py-3 text-[14px] text-text-main placeholder:text-text-muted focus:outline-none focus:border-primary-main" autoFocus />
@@ -1820,7 +1823,7 @@ const ChatRoom: React.FC<ChatRoomProps> = ({ username, avatarId = 'default', roo
                                             <span className="text-text-muted font-medium text-sm">Henüz mesaj yok</span>
                                         </div>
                                     )}
-                                    <div className="space-y-6">
+                                    <div className="msg-list space-y-6">
                                         <AnimatePresence initial={false}>
                                             {visibleMessages.map((msg) => {
                                                 // "Yeni Mesajlar" ayracı — son okunandan yeni ilk mesajın üstünde
@@ -1852,7 +1855,7 @@ const ChatRoom: React.FC<ChatRoomProps> = ({ username, avatarId = 'default', roo
                                                     <motion.div {...messageMotion}
                                                         className={`flex w-full ${isMine ? 'justify-end' : 'justify-start'}`}>
                                                         <div className={`flex max-w-[85%] sm:max-w-[75%] gap-3 ${isMine ? 'flex-row-reverse' : 'flex-row'}`}>
-                                                            <div className="w-10 h-10 mt-1 rounded-full bg-bg-surface flex flex-shrink-0 items-center justify-center border-2 border-primary-main overflow-hidden text-xl">
+                                                            <div className="msg-avatar w-10 h-10 mt-1 rounded-full bg-bg-surface flex flex-shrink-0 items-center justify-center border-2 border-primary-main overflow-hidden text-xl">
                                                                 {renderAvatar(msg.avatarId || (isMine ? avatarId : 'default'))}
                                                             </div>
                                                             <div className={`flex flex-col ${isMine ? 'items-end' : 'items-start'}`}>
@@ -1878,19 +1881,19 @@ const ChatRoom: React.FC<ChatRoomProps> = ({ username, avatarId = 'default', roo
                                                                 })()}
 
                                                                 <div className="relative group/msg" id={`room-msg-${msg.id}`}>
-                                                                    <div className={`px-5 py-3.5 rounded-2xl shadow-sm transition-opacity ${msg.pending ? 'opacity-60' : 'opacity-100'} ${editingMessageId != null && msg.serverId === editingMessageId ? 'msg-editing' : ''} ${isMine ? 'bg-[linear-gradient(135deg,var(--color-primary-main),var(--accent-fill-end))] text-white rounded-tr-sm' : containsMention(msg.text, username) ? 'bg-primary-main/20 border border-primary-main/50 text-text-main rounded-tl-sm' : 'bubble-in text-text-main rounded-tl-sm'}`}>
+                                                                    <div className={`msg-bubble px-5 py-3.5 rounded-2xl shadow-sm transition-opacity ${msg.pending ? 'opacity-60' : 'opacity-100'} ${editingMessageId != null && msg.serverId === editingMessageId ? 'msg-editing' : ''} ${isMine ? 'bg-[linear-gradient(135deg,var(--color-primary-main),var(--accent-fill-end))] text-white rounded-tr-sm' : containsMention(msg.text, username) ? 'bg-primary-main/20 border border-primary-main/50 text-text-main rounded-tl-sm' : 'bubble-in text-text-main rounded-tl-sm'}`}>
                                                                         {msg.fileUrl && <MessageFileAttachment fileUrl={msg.fileUrl} fileName={msg.fileName} onDark={isMine} />}
                                                                     {editingMessageId != null && msg.serverId === editingMessageId ? (
                                                                         <InlineMessageEditor value={editText} onChange={setEditText} onSave={handleSaveEdit} onCancel={handleCancelEdit} onDark={isMine} />
                                                                     ) : (!msg.fileUrl || !msg.text.startsWith('[Dosya:')) && msg.text && (
-                                                                        <div className="whitespace-pre-wrap text-[15px] leading-relaxed break-words cursor-pointer transition-all duration-200 p-1 rounded" title="Kopyalamak için tıkla" onClick={(e) => handleCopyMessage(msg.text, e)}>{renderMessageText(msg.text)}{msg.isEdited && <EditedTag />}</div>
+                                                                        <div className="msg-text whitespace-pre-wrap text-[15px] leading-relaxed break-words cursor-pointer transition-all duration-200 p-1 rounded" title="Kopyalamak için tıkla" onClick={(e) => handleCopyMessage(msg.text, e)}>{renderMessageText(msg.text)}{msg.isEdited && <EditedTag />}</div>
                                                                     )}
                                                                     </div>
                                                                     {/* Zaman damgası tooltip */}
                                                                     <div className={`absolute -top-7 ${isMine ? 'right-0' : 'left-0'} opacity-0 group-hover/msg:opacity-100 transition-opacity duration-150 pointer-events-none z-10`}>
                                                                         <div className="px-2 py-1 rounded-lg text-[11px] font-medium whitespace-nowrap"
                                                                             style={{ background: 'rgba(0,0,0,0.75)', backdropFilter: 'blur(8px)', color: 'rgba(255,255,255,0.8)', border: '1px solid rgba(255,255,255,0.1)' }}>
-                                                                            {new Date(msg.timestamp).toLocaleString('tr-TR', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' })}
+                                                                            {formatDayClock(msg.timestamp)}
                                                                             {msg.pending && ' · gönderiliyor...'}
                                                                         </div>
                                                                     </div>
@@ -2030,7 +2033,7 @@ const ChatRoom: React.FC<ChatRoomProps> = ({ username, avatarId = 'default', roo
                                     )}
                                     </div>
                                 
-                                    <input type="text" value={messageInput} onChange={handleInputChange}
+                                    <ComposerInput value={messageInput} onChange={handleInputChange}
                                         onKeyDown={handleInputKeyDown} onPaste={pastedImage.onPaste} onBlur={() => setMentionQuery(null)}
                                         placeholder={isUploading ? "Dosya yükleniyor..." : slowMode.secondsLeft > 0 ? `Yavaş mod: ${slowMode.secondsLeft} sn bekle` : "Mesaj yaz"} disabled={isUploading}
                                         className="w-full min-w-0 bg-transparent px-2 sm:px-3 py-2.5 placeholder:text-text-muted text-text-main focus:outline-none text-[15px] flex-1" autoFocus />

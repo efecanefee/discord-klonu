@@ -28,6 +28,8 @@ namespace DiscordClone.Api.Models
         public string? BannerColor { get; set; }
         public string? AccentColor { get; set; }
         public string? Bio { get; set; }
+        // Banner resmi/GIF (yüklenen dosyanın adresi); varsa renk yerine gösterilir
+        public string? BannerUrl { get; set; }
 
         // Şifre değişince bu andan önce verilmiş oturum anahtarları geçersiz sayılır
         public DateTime? PasswordChangedAt { get; set; }

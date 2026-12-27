@@ -68,11 +68,34 @@ namespace DiscordClone.Api.Controllers
                     u.BannerColor,
                     u.AccentColor,
                     u.Bio,
+                    u.BannerUrl,
                     u.CreatedAt
                 })
                 .FirstOrDefaultAsync();
 
             return profile == null ? NotFound() : Ok(profile);
+        }
+
+        // Profil kartı: iki kullanıcının birlikte üye olduğu sunucular
+        [HttpGet("{id}/mutual-rooms")]
+        public async Task<IActionResult> GetMutualRooms(string id)
+        {
+            var me = User.FindFirstValue(ClaimTypes.NameIdentifier);
+            if (me == null) return Unauthorized();
+            if (me == id) return Ok(Array.Empty<object>());
+
+            var rooms = await (
+                from mine in _db.RoomMembers
+                join theirs in _db.RoomMembers on mine.RoomId equals theirs.RoomId
+                join r in _db.Rooms on mine.RoomId equals r.Id
+                where mine.UserId == me && theirs.UserId == id
+                orderby r.Name
+                select new { r.Id, r.Name, r.Type })
+                .AsNoTracking()
+                .Take(20)
+                .ToListAsync();
+
+            return Ok(rooms);
         }
 
         [HttpGet("online")]

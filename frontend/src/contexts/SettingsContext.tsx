@@ -1,4 +1,5 @@
 import { applyCustomPalette } from '../utils/customTheme';
+import { setClock24h } from '../utils/timeFormat';
 import React, { createContext, useContext, useState, useEffect, useCallback, useMemo } from 'react';
 
 // Acik tema kaldirildi: uygulamanin yuzeyleri koyu zemine gore tasarlanmis,
@@ -65,7 +66,23 @@ export interface Settings {
   glassEffect: boolean;  // Panellerdeki backdrop-blur. Pahalı — zayıf cihazlarda kapatılabilir.
   // Sade mod: Notlar akışı, rozetler, süs animasyonları gibi ekstraları gizler
   simpleMode: boolean;
+
+  // Sohbet
+  chatFontSize: ChatFontSize;  // Mesaj yazı boyutu
+  compactMessages: boolean;    // Daha sık mesaj listesi: küçük avatar, dar balon
+  enterToSend: boolean;        // true: Enter gönderir, Shift+Enter alt satır. false: Enter alt satır, Ctrl+Enter gönderir
+  linkPreviews: boolean;       // Mesajdaki linklerin önizleme kartları
+  gifAutoplay: boolean;        // Kapalıyken GIF'ler üstüne gelince/dokununca oynar
+  clock24h: boolean;           // 14:05 / ÖS 02:05
 }
+
+export type ChatFontSize = 'small' | 'normal' | 'large' | 'xlarge';
+export const CHAT_FONT_SIZES: { id: ChatFontSize; label: string; px: number }[] = [
+  { id: 'small', label: 'Küçük', px: 13 },
+  { id: 'normal', label: 'Normal', px: 15 },
+  { id: 'large', label: 'Büyük', px: 17 },
+  { id: 'xlarge', label: 'Çok büyük', px: 19 },
+];
 
 const defaultSettings: Settings = {
   microphoneId: 'default',
@@ -95,6 +112,13 @@ const defaultSettings: Settings = {
   reducedMotion: false,
   glassEffect: true,   // Varsayılan açık — mevcut görünüm korunsun.
   simpleMode: false,
+
+  chatFontSize: 'normal',
+  compactMessages: false,
+  enterToSend: true,
+  linkPreviews: true,
+  gifAutoplay: true,
+  clock24h: true,
 };
 
 interface SettingsContextType {
@@ -175,6 +199,16 @@ export const SettingsProvider: React.FC<{ children: React.ReactNode }> = ({ chil
   useEffect(() => {
     document.documentElement.classList.toggle('simple-mode', settings.simpleMode);
   }, [settings.simpleMode]);
+
+  // Sohbet görünümü: yazı boyutu ve sık liste <html> üzerinden CSS'e geçer
+  useEffect(() => {
+    const root = document.documentElement;
+    root.dataset.chatFont = settings.chatFontSize;
+    root.classList.toggle('chat-compact', settings.compactMessages);
+  }, [settings.chatFontSize, settings.compactMessages]);
+
+  // Saat biçimi render sırasında okunur, effect'e bırakılmaz
+  setClock24h(settings.clock24h);
 
   // Kimlik sabit kalmali: tuketiciler bunu useCallback/useEffect bagimliligi
   // olarak kullaniyor, her render'da degisirse gereksiz yeniden calisir.

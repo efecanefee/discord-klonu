@@ -1,9 +1,13 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { modalMotion, overlayMotion } from '../utils/motion';
-import { X, Mic, Headphones, Bell, Monitor, CheckCircle2, Info } from 'lucide-react';
+import { X, Mic, Headphones, Bell, Monitor, CheckCircle2, Info, Search, UserRound, ShieldCheck, Lock, MessageSquareText, IdCard } from 'lucide-react';
 import WebPushToggle from './WebPushToggle';
-import { useSettings, THEMES, ACCENTS } from '../contexts/SettingsContext';
+import { useSettings, THEMES, ACCENTS, CHAT_FONT_SIZES } from '../contexts/SettingsContext';
+import AccountSettings from './AccountSettings';
+import ProfileEditor, { type ProfileSaveData } from './ProfileEditor';
+import ToggleRow from './ToggleRow';
+import { searchSettings } from '../utils/settingsIndex';
 import { themeRipple } from '../utils/viewTransition';
 import { createNoiseGate, type NoiseGate } from '../utils/noiseGate';
 import KeybindInput from './KeybindInput';
@@ -12,21 +16,101 @@ import { useChatPrefs, unblockUser } from '../utils/chatPrefs';
 import { renderAvatar } from '../constants/avatars';
 import { openMicWithFallback } from '../utils/micDevice';
 import { applySinkId } from '../utils/audioOutput';
+import { formatClock } from '../utils/timeFormat';
+
+export type SettingsTab = 'account' | 'profile' | 'audio' | 'notifications' | 'chat' | 'ui' | 'privacy';
+
+export interface SettingsProfileProps {
+  userId: string;
+  username: string;
+  firstName: string;
+  lastName: string;
+  avatarId: string;
+  onSave: (data: ProfileSaveData) => Promise<void>;
+}
 
 interface SettingsModalProps {
   isOpen: boolean;
   onClose: () => void;
+  /** Açılınca gösterilecek sekme (ör. "Profili düzenle" → profile) */
+  initialTab?: SettingsTab;
   showLastSeen?: boolean;
   onUpdatePrivacy?: (showLastSeen: boolean) => void;
+  profile?: SettingsProfileProps;
+  onLogout?: () => void;
 }
 
-type TabType = 'audio' | 'notifications' | 'ui' | 'privacy';
+const TAB_GROUPS: { label: string; tabs: { id: SettingsTab; label: string; title: string; icon: React.ElementType }[] }[] = [
+  { label: 'Kullanıcı', tabs: [
+    { id: 'account', label: 'Hesap', title: 'Hesap', icon: ShieldCheck },
+    { id: 'profile', label: 'Profil', title: 'Profil', icon: IdCard },
+  ] },
+  { label: 'Uygulama', tabs: [
+    { id: 'audio', label: 'Ses ve görüntü', title: 'Ses ve görüntü', icon: Mic },
+    { id: 'notifications', label: 'Bildirimler', title: 'Bildirimler', icon: Bell },
+    { id: 'chat', label: 'Sohbet', title: 'Sohbet', icon: MessageSquareText },
+    { id: 'ui', label: 'Görünüm', title: 'Görünüm', icon: Monitor },
+    { id: 'privacy', label: 'Gizlilik', title: 'Gizlilik', icon: Lock },
+  ] },
+];
+const ALL_TABS = TAB_GROUPS.flatMap(g => g.tabs);
 
-const SettingsModal: React.FC<SettingsModalProps> = ({ isOpen, onClose, showLastSeen = true, onUpdatePrivacy }) => {
+const SettingsModal: React.FC<SettingsModalProps> = ({ isOpen, onClose, initialTab, showLastSeen = true, onUpdatePrivacy, profile, onLogout }) => {
   const chatPrefs = useChatPrefs();
   const { settings, updateSettings } = useSettings();
-  const [activeTab, setActiveTab] = useState<TabType>('audio');
-  
+  const [activeTab, setActiveTab] = useState<SettingsTab>(initialTab ?? 'account');
+  const [query, setQuery] = useState('');
+  const contentRef = useRef<HTMLDivElement>(null);
+  // Aramadan seçilen ayar: sekme açılınca o satıra kaydırılıp bir kez vurgulanır
+  const [pendingFocus, setPendingFocus] = useState<string | null>(null);
+
+  // Her açılışta istenen sekmeden başla, arama temiz olsun
+  useEffect(() => {
+    if (!isOpen) return;
+    setActiveTab(initialTab ?? 'account');
+    setQuery('');
+  }, [isOpen, initialTab]);
+
+  // Sekme değişince içerik başa dönsün (aramadan gelindiyse aşağıda hedefe kayar)
+  useEffect(() => {
+    contentRef.current?.scrollTo({ top: 0 });
+  }, [activeTab, query]);
+
+  useEffect(() => {
+    if (!pendingFocus || !contentRef.current) return;
+    const root = contentRef.current;
+    const t = setTimeout(() => {
+      // Aynı metni taşıyan en içteki öğe (belge sırasında en sondaki)
+      const label = Array.from(root.querySelectorAll('span, h4, label, div'))
+        .filter(n => n.textContent?.trim() === pendingFocus).pop();
+      const target = (label?.closest('section, .rounded-xl') as HTMLElement | null) ?? (label as HTMLElement | null);
+      if (target) {
+        target.scrollIntoView({ behavior: settings.reducedMotion ? 'auto' : 'smooth', block: 'center' });
+        target.classList.remove('setting-flash');
+        void target.offsetWidth;
+        target.classList.add('setting-flash');
+      }
+      setPendingFocus(null);
+    }, 60);
+    return () => clearTimeout(t);
+  }, [pendingFocus, activeTab, settings.reducedMotion]);
+
+  // Escape kapatır
+  useEffect(() => {
+    if (!isOpen) return;
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose(); };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [isOpen, onClose]);
+
+  const results = query.trim() ? searchSettings(query) : null;
+  const openResult = (tab: SettingsTab, focus: string) => {
+    setQuery('');
+    setActiveTab(tab);
+    setPendingFocus(focus);
+  };
+  const current = ALL_TABS.find(t => t.id === activeTab)!;
+
   const [microphones, setMicrophones] = useState<MediaDeviceInfo[]>([]);
   const [speakers, setSpeakers] = useState<MediaDeviceInfo[]>([]);
   const [permissionGranted, setPermissionGranted] = useState<boolean>(false);
@@ -160,10 +244,24 @@ const SettingsModal: React.FC<SettingsModalProps> = ({ isOpen, onClose, showLast
     }
   };
 
+  const searchBox = (
+    <div className="relative">
+      <Search size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-text-muted pointer-events-none" />
+      <input
+        type="search"
+        value={query}
+        onChange={e => setQuery(e.target.value)}
+        placeholder="Ayarlarda ara"
+        aria-label="Ayarlarda ara"
+        className="w-full bg-bg-base border border-border-main rounded-xl pl-9 pr-3 py-2 text-sm text-text-main placeholder:text-text-muted outline-none focus:border-primary-main transition-colors"
+      />
+    </div>
+  );
+
   return (
     <AnimatePresence>
       {isOpen && (
-      <motion.div key="SettingsModal" className="fixed inset-0 z-[100] flex items-center justify-center p-4">
+      <motion.div key="SettingsModal" className="fixed inset-0 z-[100] flex md:items-center md:justify-center md:p-4">
         {/* Backdrop */}
         <motion.div
           {...overlayMotion}
@@ -171,84 +269,99 @@ const SettingsModal: React.FC<SettingsModalProps> = ({ isOpen, onClose, showLast
           onClick={onClose}
         />
 
-        {/* Modal */}
+        {/* Modal: telefonda tam ekran, geniş ekranda ortada pencere */}
         <motion.div
           {...modalMotion}
-          className={`relative w-full max-w-2xl bg-bg-surface border border-border-main rounded-2xl overflow-hidden flex flex-col md:flex-row h-[80vh] md:h-[600px] ${settings.reducedMotion ? 'shadow-none' : 'shadow-2xl'}`}
+          role="dialog"
+          aria-modal="true"
+          aria-label="Ayarlar"
+          className={`relative w-full h-[100dvh] md:h-[min(680px,calc(100dvh-2rem))] md:max-w-5xl bg-bg-surface md:border border-border-main md:rounded-2xl overflow-hidden flex flex-col md:flex-row ${settings.reducedMotion ? 'shadow-none' : 'shadow-2xl'}`}
         >
-          {/* Sidebar — masaüstünde dikey kolon, mobilde yatay kaydırılabilir sekme şeridi */}
-          <div className="w-full md:w-64 bg-bg-base/50 border-b md:border-b-0 md:border-r border-border-main p-3 md:p-4 flex flex-row md:flex-col gap-2 shrink-0 overflow-x-auto md:overflow-x-visible scrollbar-hide">
-            <h2 className="hidden md:block text-xs font-medium text-text-muted mb-2 px-2">Ayarlar</h2>
-
-            <button
-              onClick={() => setActiveTab('audio')}
-              className={`flex items-center gap-3 px-3 py-2.5 rounded-xl transition-all font-medium text-sm shrink-0 whitespace-nowrap ${
-                activeTab === 'audio'
-                  ? 'bg-primary-main/20 text-text-main border border-primary-main/30'
-                  : 'text-text-muted hover:text-text-main hover:bg-surface-subtle border border-transparent'
-              }`}
-            >
-              <Mic size={18} className={activeTab === 'audio' ? 'text-primary-main' : ''} />
-              Ses ve Görüntü
-            </button>
-
-            <button
-              onClick={() => setActiveTab('notifications')}
-              className={`flex items-center gap-3 px-3 py-2.5 rounded-xl transition-all font-medium text-sm shrink-0 whitespace-nowrap ${
-                activeTab === 'notifications'
-                  ? 'bg-primary-main/20 text-text-main border border-primary-main/30'
-                  : 'text-text-muted hover:text-text-main hover:bg-surface-subtle border border-transparent'
-              }`}
-            >
-              <Bell size={18} className={activeTab === 'notifications' ? 'text-primary-main' : ''} />
-              Bildirimler
-            </button>
-
-            <button
-              onClick={() => setActiveTab('ui')}
-              className={`flex items-center gap-3 px-3 py-2.5 rounded-xl transition-all font-medium text-sm shrink-0 whitespace-nowrap ${
-                activeTab === 'ui'
-                  ? 'bg-primary-main/20 text-text-main border border-primary-main/30'
-                  : 'text-text-muted hover:text-text-main hover:bg-surface-subtle border border-transparent'
-              }`}
-            >
-              <Monitor size={18} className={activeTab === 'ui' ? 'text-primary-main' : ''} />
-              Görünüm
-            </button>
-
-            <button
-              onClick={() => setActiveTab('privacy')}
-              className={`flex items-center gap-3 px-3 py-2.5 rounded-xl transition-all font-medium text-sm shrink-0 whitespace-nowrap ${
-                activeTab === 'privacy'
-                  ? 'bg-primary-main/20 text-text-main border border-primary-main/30'
-                  : 'text-text-muted hover:text-text-main hover:bg-surface-subtle border border-transparent'
-              }`}
-            >
-              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={activeTab === 'privacy' ? 'text-primary-main' : ''}><rect width="18" height="11" x="3" y="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
-              Gizlilik
-            </button>
-          </div>
-
-          {/* Content Area */}
-          <div className="flex-1 overflow-y-auto p-6 custom-scrollbar">
-            <div className="flex items-center justify-between mb-8">
-              <h3 className="text-xl font-semibold text-text-main flex items-center gap-2">
-                {activeTab === 'audio' && <><Mic size={24} className="text-primary-main"/> Ses ve Görüntü Ayarları</>}
-                {activeTab === 'notifications' && <><Bell size={24} className="text-primary-main"/> Bildirim Ayarları</>}
-                {activeTab === 'ui' && <><Monitor size={24} className="text-primary-main"/> Görünüm Ayarları</>}
-                {activeTab === 'privacy' && <><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="text-primary-main"><rect width="18" height="11" x="3" y="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg> Gizlilik Ayarları</>}
-              </h3>
-              <button 
-                onClick={onClose}
-                className="p-2 text-text-muted hover:text-text-main bg-surface-subtle rounded-full transition-colors md:hidden"
-              >
-                <X size={20} />
+          {/* Telefon üst çubuğu */}
+          <div className="md:hidden shrink-0 border-b border-border-main bg-bg-base/50 pt-[max(0.75rem,env(safe-area-inset-top))]">
+            <div className="flex items-center justify-between px-4 pb-2">
+              <h2 className="text-lg font-semibold text-text-main">Ayarlar</h2>
+              <button onClick={onClose} aria-label="Kapat" className="p-2 -mr-2 text-text-muted hover:text-text-main rounded-full transition-colors min-w-[44px] min-h-[44px] flex items-center justify-center">
+                <X size={22} />
               </button>
             </div>
+            <div className="px-4 pb-2">{searchBox}</div>
+            <div className="flex gap-1.5 overflow-x-auto scrollbar-hide px-3 pb-2.5">
+              {ALL_TABS.map(t => {
+                const Icon = t.icon;
+                const on = activeTab === t.id && !results;
+                return (
+                  <button key={t.id} onClick={() => { setQuery(''); setActiveTab(t.id); }}
+                    className={`shrink-0 flex items-center gap-1.5 px-3 py-2 rounded-full text-[13px] font-medium whitespace-nowrap border transition-colors ${on ? 'bg-primary-main/20 text-text-main border-primary-main/40' : 'text-text-muted border-transparent bg-surface-subtle'}`}>
+                    <Icon size={15} className={on ? 'text-primary-main' : ''} /> {t.label}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          {/* Masaüstü kenar çubuğu */}
+          <nav className="hidden md:flex w-60 shrink-0 flex-col gap-4 bg-bg-base/50 border-r border-border-main p-4 overflow-y-auto custom-scrollbar">
+            <h2 className="text-base font-semibold text-text-main px-1">Ayarlar</h2>
+            {searchBox}
+            {TAB_GROUPS.map(g => (
+              <div key={g.label} className="space-y-1">
+                <div className="px-3 pb-1 text-xs font-medium text-text-muted">{g.label}</div>
+                {g.tabs.map(t => {
+                  const Icon = t.icon;
+                  const on = activeTab === t.id && !results;
+                  return (
+                    <button key={t.id} onClick={() => { setQuery(''); setActiveTab(t.id); }}
+                      aria-current={on ? 'page' : undefined}
+                      className={`w-full flex items-center gap-3 px-3 py-2 rounded-xl font-medium text-sm transition-colors border ${on ? 'bg-primary-main/20 text-text-main border-primary-main/30' : 'text-text-muted hover:text-text-main hover:bg-surface-subtle border-transparent'}`}>
+                      <Icon size={17} className={on ? 'text-primary-main' : ''} /> {t.label}
+                    </button>
+                  );
+                })}
+              </div>
+            ))}
+            {onLogout && (
+              <button onClick={onLogout} className="mt-auto w-full flex items-center gap-3 px-3 py-2 rounded-xl text-sm font-medium text-red-400 hover:bg-red-500/10 transition-colors">
+                <UserRound size={17} /> Çıkış yap
+              </button>
+            )}
+          </nav>
+
+          {/* İçerik */}
+          <div ref={contentRef} className="flex-1 min-h-0 overflow-y-auto px-4 py-5 sm:p-6 md:pr-16 custom-scrollbar pb-[max(1.5rem,env(safe-area-inset-bottom))]">
+            {results ? (
+              <div className="space-y-2">
+                <h3 className="text-xl font-semibold text-text-main mb-4">"{query.trim()}" için sonuçlar</h3>
+                {results.length === 0 && <p className="text-sm text-text-muted">Eşleşen ayar yok. Başka bir kelime dene.</p>}
+                {results.map(r => {
+                  const tab = ALL_TABS.find(t => t.id === r.tab)!;
+                  const Icon = tab.icon;
+                  return (
+                    <button key={r.tab + r.title} onClick={() => openResult(r.tab, r.focus ?? r.title)}
+                      className="w-full text-left flex items-start gap-3 p-3.5 rounded-xl border border-border-main bg-surface-subtle hover:bg-surface-subtle-strong transition-colors">
+                      <Icon size={17} className="text-primary-main mt-0.5 shrink-0" />
+                      <span className="min-w-0">
+                        <span className="block text-sm font-semibold text-text-main">{r.title}</span>
+                        <span className="block text-xs text-text-muted mt-0.5">{tab.label}{r.hint ? ` · ${r.hint}` : ''}</span>
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+            ) : (
+            <>
+            <h3 className="text-xl font-semibold text-text-main mb-6">{current.title}</h3>
+
+            {activeTab === 'account' && <AccountSettings isOpen={isOpen} onLogout={onLogout} />}
+
+            {activeTab === 'profile' && (profile
+              ? <ProfileEditor isOpen={isOpen} userId={profile.userId} currentUsername={profile.username} currentFirstName={profile.firstName}
+                  currentLastName={profile.lastName} currentAvatarId={profile.avatarId} onSave={profile.onSave} />
+              : <p className="text-sm text-text-muted">Profil şu an düzenlenemiyor.</p>)}
 
             {/* Audio Tab */}
             {activeTab === 'audio' && (
-              <div className="space-y-6">
+              <div className="space-y-4">
                 {!permissionGranted && (
                   <div className="bg-primary-main/10 border border-primary-main/30 rounded-xl p-4 flex flex-col gap-3">
                     <p className="text-sm text-text-main">Mikrofon cihazlarınızı görebilmek için tarayıcı iznine ihtiyacımız var.</p>
@@ -262,6 +375,7 @@ const SettingsModal: React.FC<SettingsModalProps> = ({ isOpen, onClose, showLast
                 )}
                 
                 <div className="space-y-4">
+                  <h4 className="text-sm font-semibold text-text-main pt-2">Cihazlar</h4>
                   <div>
                     <label className="block text-xs font-medium text-text-muted mb-2">Giriş Cihazı (Mikrofon)</label>
                     <select 
@@ -324,9 +438,8 @@ const SettingsModal: React.FC<SettingsModalProps> = ({ isOpen, onClose, showLast
                   )}
                 </div>
 
-                <div className="h-px w-full bg-surface-subtle-strong my-6" />
-
                 <div className="space-y-4">
+                  <h4 className="text-sm font-semibold text-text-main pt-2">Konuşma ve kısayollar</h4>
                   <label className="flex items-center justify-between p-4 rounded-xl border border-border-main bg-surface-subtle hover:bg-surface-subtle-strong transition-colors cursor-pointer group">
                     <div className="flex flex-col">
                       <span className="font-semibold text-text-main group-hover:text-primary-main transition-colors">Bas Konuş (Push to Talk)</span>
@@ -391,6 +504,7 @@ const SettingsModal: React.FC<SettingsModalProps> = ({ isOpen, onClose, showLast
                     </div>
                   </div>
 
+                  <h4 className="text-sm font-semibold text-text-main pt-2">Ses işleme</h4>
                   <label className="flex items-center justify-between p-4 rounded-xl border border-border-main bg-surface-subtle hover:bg-surface-subtle-strong transition-colors cursor-pointer group">
                     <div className="flex flex-col">
                       <span className="font-semibold text-text-main group-hover:text-primary-main transition-colors">Yankı ve Gürültü Filtresi</span>
@@ -480,6 +594,7 @@ const SettingsModal: React.FC<SettingsModalProps> = ({ isOpen, onClose, showLast
             {/* Notifications Tab */}
             {activeTab === 'notifications' && (
               <div className="space-y-4">
+                <h4 className="text-sm font-semibold text-text-main pt-2">Sesler</h4>
                 <label className="flex items-center justify-between p-4 rounded-xl border border-border-main bg-surface-subtle hover:bg-surface-subtle-strong transition-colors cursor-pointer group">
                   <div className="flex flex-col">
                     <span className="font-semibold text-text-main group-hover:text-primary-main transition-colors">Uygulama İçi Sesler</span>
@@ -514,7 +629,7 @@ const SettingsModal: React.FC<SettingsModalProps> = ({ isOpen, onClose, showLast
                   </div>
                 )}
 
-                <div className="h-px w-full bg-surface-subtle-strong my-4" />
+                <h4 className="text-sm font-semibold text-text-main pt-2">Bildirimler</h4>
 
                 <label className="flex items-center justify-between p-4 rounded-xl border border-border-main bg-surface-subtle hover:bg-surface-subtle-strong transition-colors cursor-pointer group">
                   <div className="flex flex-col">
@@ -557,9 +672,76 @@ const SettingsModal: React.FC<SettingsModalProps> = ({ isOpen, onClose, showLast
               </div>
             )}
 
+            {/* Sohbet */}
+            {activeTab === 'chat' && (
+              <div className="space-y-4">
+                <h4 className="text-sm font-semibold text-text-main">Görünüm</h4>
+                <div className="p-4 rounded-xl border border-border-main bg-surface-subtle space-y-3">
+                  <div className="flex flex-col">
+                    <span className="font-semibold text-text-main">Yazı boyutu</span>
+                    <span className="text-xs text-text-muted mt-1">Odalardaki ve özel mesajlardaki mesaj yazılarının boyutu.</span>
+                  </div>
+                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                    {CHAT_FONT_SIZES.map(f => (
+                      <button key={f.id} onClick={() => updateSettings({ chatFontSize: f.id })} aria-pressed={settings.chatFontSize === f.id}
+                        className={`px-3 py-2 rounded-lg font-medium transition-colors border ${settings.chatFontSize === f.id ? 'bg-primary-main text-white border-primary-main' : 'text-text-muted border-border-main hover:text-text-main hover:bg-surface-subtle-strong'}`}
+                        style={{ fontSize: Math.min(f.px, 17) }}>
+                        {f.label}
+                      </button>
+                    ))}
+                  </div>
+                  {/* Canlı örnek: ayarlar hemen burada görünür */}
+                  <div className="rounded-xl bg-bg-base/70 border border-border-main p-3 msg-list space-y-3">
+                    <div className="flex gap-3 items-start">
+                      <div className="msg-avatar w-10 h-10 rounded-full bg-bg-surface border-2 border-primary-main flex items-center justify-center text-xl shrink-0">🙂</div>
+                      <div className="min-w-0">
+                        <span className="text-[12px] text-text-muted">Deniz · {formatClock(new Date(2026, 0, 1, 21, 4))}</span>
+                        <div className="msg-bubble bubble-in px-5 py-3.5 rounded-2xl rounded-tl-sm text-text-main"><div className="msg-text leading-relaxed">Akşam maça geliyor musun?</div></div>
+                      </div>
+                    </div>
+                    <div className="flex gap-3 items-start flex-row-reverse">
+                      <div className="msg-avatar w-10 h-10 rounded-full bg-bg-surface border-2 border-primary-main flex items-center justify-center text-xl shrink-0">😎</div>
+                      <div className="min-w-0 flex flex-col items-end">
+                        <span className="text-[12px] text-text-muted">Sen · {formatClock(new Date(2026, 0, 1, 21, 5))}</span>
+                        <div className="msg-bubble px-5 py-3.5 rounded-2xl rounded-tr-sm bg-primary-main text-white"><div className="msg-text leading-relaxed">Geliyorum, 9'da oradayım.</div></div>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+                <ToggleRow title="Sık görünüm" desc="Mesajlar arasındaki boşluk ve avatarlar küçülür, ekrana daha çok mesaj sığar."
+                  checked={settings.compactMessages} onChange={v => updateSettings({ compactMessages: v })} />
+                <div className="p-4 rounded-xl border border-border-main bg-surface-subtle">
+                  <div className="flex flex-col mb-3">
+                    <span className="font-semibold text-text-main">Saat biçimi</span>
+                    <span className="text-xs text-text-muted mt-1">Mesajların yanındaki saat.</span>
+                  </div>
+                  <div className="grid grid-cols-2 gap-2 max-w-sm">
+                    {[{ v: true, l: '24 saat (21:05)' }, { v: false, l: '12 saat (ÖS 09:05)' }].map(o => (
+                      <button key={String(o.v)} onClick={() => updateSettings({ clock24h: o.v })} aria-pressed={settings.clock24h === o.v}
+                        className={`px-3 py-2 rounded-lg text-sm font-medium transition-colors border ${settings.clock24h === o.v ? 'bg-primary-main text-white border-primary-main' : 'text-text-muted border-border-main hover:text-text-main hover:bg-surface-subtle-strong'}`}>
+                        {o.l}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                <h4 className="text-sm font-semibold text-text-main pt-2">Yazma</h4>
+                <ToggleRow title="Enter ile gönder"
+                  desc={settings.enterToSend ? 'Enter gönderir, Shift+Enter alt satıra geçer.' : 'Enter alt satıra geçer, Ctrl+Enter gönderir.'}
+                  checked={settings.enterToSend} onChange={v => updateSettings({ enterToSend: v })} />
+
+                <h4 className="text-sm font-semibold text-text-main pt-2">Medya ve bağlantılar</h4>
+                <ToggleRow title="Link önizlemeleri" desc="Mesajdaki YouTube, X ve site linklerinin altında başlık ve resim kartı gösterir."
+                  checked={settings.linkPreviews} onChange={v => updateSettings({ linkPreviews: v })} />
+                <ToggleRow title="GIF'ler kendiliğinden oynasın" desc="Kapalıyken GIF ilk karesinde durur; üstüne gelince ya da dokununca oynar."
+                  checked={settings.gifAutoplay} onChange={v => updateSettings({ gifAutoplay: v })} />
+              </div>
+            )}
+
             {/* UI Tab */}
             {activeTab === 'ui' && (
               <div className="space-y-4">
+                <h4 className="text-sm font-semibold text-text-main pt-2">Renkler</h4>
                 <div className="p-4 rounded-xl border border-border-main bg-surface-subtle">
                   <div className="flex flex-col mb-3">
                     <span className="font-semibold text-text-main">Tema</span>
@@ -653,6 +835,7 @@ const SettingsModal: React.FC<SettingsModalProps> = ({ isOpen, onClose, showLast
                   </div>
                 </div>
 
+                <h4 className="text-sm font-semibold text-text-main pt-2">Sadelik ve performans</h4>
                 <label className="flex items-center justify-between p-4 rounded-xl border border-border-main bg-surface-subtle hover:bg-surface-subtle-strong transition-colors cursor-pointer group">
                   <div className="flex flex-col">
                     <span className="font-semibold text-text-main group-hover:text-primary-main transition-colors">Sade Mod</span>
@@ -712,6 +895,7 @@ const SettingsModal: React.FC<SettingsModalProps> = ({ isOpen, onClose, showLast
             {/* Privacy Tab */}
             {activeTab === 'privacy' && (
               <div className="space-y-4">
+                <h4 className="text-sm font-semibold text-text-main pt-2">Görünürlük</h4>
                 <label className="flex items-center justify-between p-4 rounded-xl border border-border-main bg-surface-subtle hover:bg-surface-subtle-strong transition-colors cursor-pointer group">
                   <div className="flex flex-col">
                     <span className="font-semibold text-text-main group-hover:text-primary-main transition-colors">Son Görülmeyi Göster</span>
@@ -730,6 +914,7 @@ const SettingsModal: React.FC<SettingsModalProps> = ({ isOpen, onClose, showLast
                   </div>
                 </label>
 
+                <h4 className="text-sm font-semibold text-text-main pt-2">Engellemeler</h4>
                 {/* Engellenen kullanıcılar */}
                 <div className="p-4 rounded-xl border border-border-main bg-surface-subtle">
                   <div className="font-semibold text-text-main">Engellenen Kullanıcılar</div>
@@ -755,12 +940,14 @@ const SettingsModal: React.FC<SettingsModalProps> = ({ isOpen, onClose, showLast
                 </div>
               </div>
             )}
-            
+            </>
+            )}
           </div>
-          
-          {/* Close button for Desktop - absolutely positioned inside the modal */}
-          <button 
+
+          {/* Masaüstü kapat düğmesi */}
+          <button
             onClick={onClose}
+            aria-label="Kapat"
             className="absolute top-4 right-4 p-2 text-text-muted hover:text-text-main bg-surface-subtle hover:bg-surface-subtle-strong rounded-full transition-colors hidden md:block"
           >
             <X size={20} />

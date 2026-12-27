@@ -1,4 +1,5 @@
 import React from 'react';
+import ChatImage from './ChatImage';
 import { FileText, Download } from 'lucide-react';
 
 const IMG = /\.(jpe?g|png|gif|webp)(\?.*)?$/i;
@@ -18,7 +19,7 @@ const MessageFileAttachment: React.FC<MessageFileAttachmentProps> = ({ fileUrl, 
   if (IMG.test(fileUrl)) {
     return (
       <a href={fileUrl} target="_blank" rel="noopener noreferrer" className="block my-1 w-fit max-w-[260px] sm:max-w-[340px]">
-        <img
+        <ChatImage
           src={fileUrl}
           alt={name}
           className="w-full h-auto max-h-72 rounded-xl border border-white/10 object-contain bg-black/20"

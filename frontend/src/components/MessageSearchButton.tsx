@@ -1,3 +1,4 @@
+import { formatDayClock } from '../utils/timeFormat';
 import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { motion, AnimatePresence } from 'framer-motion';
@@ -50,7 +51,7 @@ type DateRange = 'all' | 'today' | '3d' | 'week' | 'custom';
 const IMAGE_RE = /\.(png|jpe?g|gif|webp)$/i;
 
 const formatDate = (ts: number) =>
-    new Date(ts).toLocaleString('tr-TR', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' });
+    formatDayClock(ts);
 
 const startOfToday = () => { const d = new Date(); d.setHours(0, 0, 0, 0); return d.getTime(); };
 

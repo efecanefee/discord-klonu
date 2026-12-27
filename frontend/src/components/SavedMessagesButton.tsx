@@ -1,3 +1,4 @@
+import { formatDayClock } from '../utils/timeFormat';
 import React, { useEffect, useRef, useState } from 'react';
 import { Bookmark, BookmarkX, Copy, FileText, Hash, MessageSquare, X } from 'lucide-react';
 import AnchoredPanel from './AnchoredPanel';
@@ -10,7 +11,7 @@ interface SavedMessagesButtonProps {
 }
 
 const formatDate = (ts: number) =>
-    new Date(ts).toLocaleString('tr-TR', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' });
+    formatDayClock(ts);
 
 // Başlıktaki 🔖 butonu ve "Kaydedilenler" paneli. Kayıtlar mesajın kopyasıdır,
 // oda mesajları silinse de kalır.

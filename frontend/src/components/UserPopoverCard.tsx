@@ -1,9 +1,10 @@
 import React, { useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { popoverMotion } from '../utils/motion';
-import { MessageSquare, Pencil, Shield, ShieldOff, LogOut, Ban, Gamepad2, ShieldCheck } from 'lucide-react';
+import { MessageSquare, Pencil, Shield, ShieldOff, LogOut, Ban, Gamepad2, ShieldCheck, CalendarDays, Server } from 'lucide-react';
 import { useChatPrefs, blockUser, unblockUser } from '../utils/chatPrefs';
-import { useUserProfile, bannerBackground } from '../utils/userProfile';
+import { useUserProfile, useMutualRooms, formatMemberSince } from '../utils/userProfile';
+import ProfileBanner from './ProfileBanner';
 import { parseGameStatus } from '../utils/activity';
 import { renderAvatar } from '../constants/avatars';
 import AvatarLightbox from './AvatarLightbox';
@@ -69,6 +70,8 @@ const UserPopoverCard: React.FC<UserPopoverCardProps> = ({
   const statusMessage = profile?.customStatusMessage?.trim() || '';
   const game = parseGameStatus(statusMessage);
   const badge = roleBadge(user.role);
+  const memberSince = formatMemberSince(profile?.createdAt);
+  const mutualRooms = useMutualRooms(user.userId, !isSelf);
 
   // Yönetim yetkisi (backend hiyerarşisinin aynası)
   const viewerRank = rank(viewerRole);
@@ -85,7 +88,7 @@ const UserPopoverCard: React.FC<UserPopoverCardProps> = ({
     >
       <HoloCard className="rounded-2xl overflow-hidden shadow-2xl" style={{ background: 'var(--panel-deep)', border: '1px solid var(--panel-line)' }}>
       {/* Üst banner */}
-      <div className="h-14 transition-[background] duration-500" style={{ background: bannerBackground(profile?.bannerColor) }} />
+      <ProfileBanner color={profile?.bannerColor} url={profile?.bannerUrl} className="h-16" />
       <div className="px-4 pb-4 -mt-6">
         <button
           onClick={() => setShowAvatar(true)}
@@ -129,6 +132,23 @@ const UserPopoverCard: React.FC<UserPopoverCardProps> = ({
           <div className="mt-2.5">
             <div className="text-[10px] font-medium text-white/40">Hakkımda</div>
             <p className="mt-0.5 text-[12px] leading-snug text-white/80 whitespace-pre-wrap break-words line-clamp-4">{profile.bio}</p>
+          </div>
+        )}
+
+        {(memberSince || (mutualRooms && mutualRooms.length > 0)) && (
+          <div className="mt-2.5 space-y-1.5 text-[11px] text-white/55">
+            {memberSince && (
+              <div className="flex items-center gap-1.5"><CalendarDays size={12} className="shrink-0" /> {memberSince} tarihinden beri üye</div>
+            )}
+            {mutualRooms && mutualRooms.length > 0 && (
+              <div className="flex items-start gap-1.5">
+                <Server size={12} className="shrink-0 mt-0.5" />
+                <span className="min-w-0">
+                  {mutualRooms.length} ortak sunucu:{' '}
+                  <span className="text-white/80">{mutualRooms.slice(0, 3).map(r => r.name).join(', ')}{mutualRooms.length > 3 ? ` +${mutualRooms.length - 3}` : ''}</span>
+                </span>
+              </div>
+            )}
           </div>
         )}
 
