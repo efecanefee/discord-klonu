@@ -105,13 +105,12 @@ const ActivityFeed = memo(function ActivityFeed({ rooms }: ActivityFeedProps) {
       transition={{ delay: 0.3, duration: 0.3, ease: 'easeOut' }}
       className="relative shrink-0 p-4 glass-panel overflow-hidden"
     >
-      <div className="absolute top-0 left-1/2 -translate-x-1/2 w-3/4 h-px bg-gradient-to-r from-transparent via-primary-main/40 to-transparent" />
 
       <div className="flex items-center gap-2 mb-3 px-1">
         <div className="w-7 h-7 rounded-lg flex items-center justify-center" style={{ background: 'rgba(var(--accent-rgb),0.15)', border: '1px solid rgba(var(--accent-rgb),0.3)' }}>
           <Activity size={14} className="text-primary-main" />
         </div>
-        <h3 className="text-[13px] font-bold text-white leading-none">Son Aktiviteler</h3>
+        <h3 className="text-[13px] font-semibold text-white leading-none">Son Aktiviteler</h3>
       </div>
 
       {items.length === 0 ? (

@@ -84,7 +84,7 @@ const GifPicker: React.FC<GifPickerProps> = ({ isOpen, onClose, onSelect }) => {
                   ref={inputRef}
                   value={query}
                   onChange={e => setQuery(e.target.value)}
-                  placeholder="GIF ara..."
+                  placeholder="GIF ara"
                   maxLength={50}
                   className="w-full bg-bg-surface border border-border-main rounded-xl pl-8 pr-8 py-2 text-xs text-text-main placeholder:text-text-muted focus:outline-none focus:border-primary-main"
                 />

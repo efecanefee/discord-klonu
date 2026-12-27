@@ -47,7 +47,7 @@ const SavedMessagesButton: React.FC<SavedMessagesButtonProps> = ({ className }) 
 
             <AnchoredPanel open={open} anchorRef={buttonRef} onClose={() => setOpen(false)} width={360}>
                 <div className="shrink-0 flex items-center justify-between px-4 py-3 border-b border-white/5">
-                    <span className="flex items-center gap-2 text-sm font-bold text-text-main">
+                    <span className="flex items-center gap-2 text-sm font-semibold text-text-main">
                         <Bookmark size={15} className="text-primary-main" /> Kaydedilenler
                     </span>
                     <button onClick={() => setOpen(false)} className="p-1 rounded-lg text-text-muted hover:text-text-main hover:bg-white/5 transition-colors cursor-pointer" aria-label="Kapat">

@@ -178,7 +178,7 @@ const SettingsModal: React.FC<SettingsModalProps> = ({ isOpen, onClose, showLast
         >
           {/* Sidebar — masaüstünde dikey kolon, mobilde yatay kaydırılabilir sekme şeridi */}
           <div className="w-full md:w-64 bg-bg-base/50 border-b md:border-b-0 md:border-r border-border-main p-3 md:p-4 flex flex-row md:flex-col gap-2 shrink-0 overflow-x-auto md:overflow-x-visible scrollbar-hide">
-            <h2 className="hidden md:block text-xs font-bold text-text-muted uppercase tracking-wider mb-2 px-2">Ayarlar</h2>
+            <h2 className="hidden md:block text-xs font-medium text-text-muted mb-2 px-2">Ayarlar</h2>
 
             <button
               onClick={() => setActiveTab('audio')}
@@ -232,7 +232,7 @@ const SettingsModal: React.FC<SettingsModalProps> = ({ isOpen, onClose, showLast
           {/* Content Area */}
           <div className="flex-1 overflow-y-auto p-6 custom-scrollbar">
             <div className="flex items-center justify-between mb-8">
-              <h3 className="text-xl font-bold text-text-main flex items-center gap-2">
+              <h3 className="text-xl font-semibold text-text-main flex items-center gap-2">
                 {activeTab === 'audio' && <><Mic size={24} className="text-primary-main"/> Ses ve Görüntü Ayarları</>}
                 {activeTab === 'notifications' && <><Bell size={24} className="text-primary-main"/> Bildirim Ayarları</>}
                 {activeTab === 'ui' && <><Monitor size={24} className="text-primary-main"/> Görünüm Ayarları</>}
@@ -263,7 +263,7 @@ const SettingsModal: React.FC<SettingsModalProps> = ({ isOpen, onClose, showLast
                 
                 <div className="space-y-4">
                   <div>
-                    <label className="block text-xs font-bold text-text-muted uppercase tracking-wider mb-2">Giriş Cihazı (Mikrofon)</label>
+                    <label className="block text-xs font-medium text-text-muted mb-2">Giriş Cihazı (Mikrofon)</label>
                     <select 
                       value={settings.microphoneId}
                       onChange={(e) => updateSettings({ microphoneId: e.target.value })}
@@ -279,7 +279,7 @@ const SettingsModal: React.FC<SettingsModalProps> = ({ isOpen, onClose, showLast
                   </div>
 
                   <div>
-                    <label className="block text-xs font-bold text-text-muted uppercase tracking-wider mb-2">Çıkış Cihazı (Hoparlör)</label>
+                    <label className="block text-xs font-medium text-text-muted mb-2">Çıkış Cihazı (Hoparlör)</label>
                     <select 
                       value={settings.speakerId}
                       onChange={(e) => updateSettings({ speakerId: e.target.value })}
@@ -500,7 +500,7 @@ const SettingsModal: React.FC<SettingsModalProps> = ({ isOpen, onClose, showLast
 
                 {settings.notificationSoundEnabled && (
                   <div className="pl-4 border-l-2 border-primary-main/30 ml-2 mt-2">
-                    <label className="block text-xs font-bold text-text-muted uppercase tracking-wider mb-2">Bildirim Sesi Melodisi</label>
+                    <label className="block text-xs font-medium text-text-muted mb-2">Bildirim Sesi Melodisi</label>
                     <select 
                       value={settings.notificationTone}
                       onChange={(e) => updateSettings({ notificationTone: e.target.value })}

@@ -105,7 +105,7 @@ const NewMessageModal: React.FC<NewMessageModalProps> = ({
                 <MessageSquare size={20} className="text-primary-main" />
               </div>
               <div>
-                <h2 className="text-lg font-bold text-text-main">Yeni Mesaj</h2>
+                <h2 className="text-lg font-semibold text-text-main">Yeni Mesaj</h2>
                 <p className="text-xs text-text-muted">Bir kullanıcı ara ve sohbeti başlat</p>
               </div>
             </div>
@@ -125,7 +125,7 @@ const NewMessageModal: React.FC<NewMessageModalProps> = ({
                 type="text"
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
-                placeholder="Kullanıcı ara..."
+                placeholder="Kullanıcı ara"
                 autoFocus
                 className="w-full bg-bg-base border border-panel-line rounded-xl pl-10 pr-4 py-3 text-text-main outline-none focus:border-primary-main transition-colors text-sm placeholder:text-text-muted"
               />
@@ -158,7 +158,6 @@ const NewMessageModal: React.FC<NewMessageModalProps> = ({
                       onSelectUser(user);
                       onClose();
                     }}
-                    whileHover={{ scale: 1.01 }}
                     whileTap={{ scale: 0.98 }}
                     className="w-full flex items-center justify-between p-3 rounded-xl bg-surface-subtle hover:bg-surface-subtle-strong border border-transparent hover:border-border-main transition-all text-left group"
                   >

@@ -243,7 +243,7 @@ const MessageSearchButton: React.FC<MessageSearchButtonProps> = ({ search, peopl
                                             value={query}
                                             onChange={e => setQuery(e.target.value)}
                                             onKeyDown={e => { if (e.key === 'Escape') setOpen(false); }}
-                                            placeholder="Mesajlarda ara..."
+                                            placeholder="Mesajlarda ara"
                                             maxLength={100}
                                             autoFocus
                                             className="w-full bg-bg-base border border-border-main rounded-xl pl-9 pr-3 py-2 text-sm text-text-main placeholder:text-text-muted focus:outline-none focus:border-primary-main"

@@ -35,7 +35,7 @@ const MobileBottomNav: React.FC<MobileBottomNavProps> = ({
         <span className={`relative transition-colors ${active ? 'text-primary-main' : 'text-white/55'}`}>
           {icon}
           {!!badge && badge > 0 && (
-            <span className="anim-pop absolute -top-1.5 -right-2.5 min-w-[17px] h-[17px] px-1 flex items-center justify-center rounded-full bg-red-500 text-white text-[9px] font-bold shadow-[0_0_8px_rgba(239,68,68,0.6)]">
+            <span className="anim-pop absolute -top-1.5 -right-2.5 min-w-[17px] h-[17px] px-1 flex items-center justify-center rounded-full bg-red-500 text-white text-[9px] font-semibold">
               {badge > 99 ? '99+' : badge}
             </span>
           )}

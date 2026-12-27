@@ -21,7 +21,7 @@ import { resyncWebPush, disableWebPush } from './utils/webPush';
 import { onUpdateReady, applyUpdate } from './utils/swUpdate';
 import ConnectionStatusBanner from './components/ConnectionStatusBanner';
 import MicWarning from './components/MicWarning';
-import { Lock, Mail, MessageSquare, Plus, User, X, Sparkles, Github, Linkedin, Instagram, ChevronDown, Mic, MicOff, Clapperboard, Zap, Server, MonitorUp, Headphones, HeadphoneOff, Settings, Search, Trash2, AlertTriangle, Eye, EyeOff, Pin, BellOff } from 'lucide-react';
+import { Lock, Mail, MessageSquare, Plus, User, X, Github, Linkedin, Instagram, ChevronDown, Mic, MicOff, Clapperboard, Zap, Server, MonitorUp, Headphones, HeadphoneOff, Settings, Search, Trash2, AlertTriangle, Eye, EyeOff, Pin, BellOff } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { spring, modalMotion, overlayMotion, staggerParent, staggerItem } from './utils/motion';
 import signalrService from './services/signalrService';
@@ -31,7 +31,6 @@ import ActivityFeed from './components/ActivityFeed';
 import NotesFeed from './components/NotesFeed';
 import VoiceConnectedPill from './components/VoiceConnectedPill';
 import MobileBottomNav from './components/MobileBottomNav';
-import FloatingOrbs from './components/FloatingOrbs';
 import ShaderBackground from './components/ShaderBackground';
 import Tifanny from './components/Tifanny';
 import { withViewTransition } from './utils/viewTransition';
@@ -265,7 +264,7 @@ function App() {
         .then(async res => {
           if (res.ok) {
              const data = await res.json();
-             setSuccessMsg(data.message || 'E-posta doğrulandı! Giriş yapabilirsiniz.');
+             setSuccessMsg(data.message || 'E-posta doğrulandı. Giriş yapabilirsin.');
           } else {
              const text = await res.text();
              setErrorMsg(text || 'Doğrulama başarısız.');
@@ -1086,7 +1085,6 @@ function App() {
             <span className="lava-blob" />
           </div>
         } />
-        <FloatingOrbs />
       </div>
 
 
@@ -1135,7 +1133,7 @@ function App() {
                 <div className={`absolute -bottom-0.5 -right-0.5 w-3.5 h-3.5 border-2 border-panel-deep rounded-full ${myCustomStatus === 'online' ? 'bg-green-500' : myCustomStatus === 'idle' ? 'bg-yellow-500' : myCustomStatus === 'dnd' ? 'bg-red-500' : 'bg-gray-500'}`} />
               </div>
               <div className="flex flex-col items-start min-w-0 flex-1">
-                <span className="text-sm font-bold text-white group-hover:text-primary-main transition-colors truncate w-full text-left">{username}</span>
+                <span className="text-sm font-semibold text-white group-hover:text-primary-main transition-colors truncate w-full text-left">{username}</span>
                 <span className="text-[10px] text-white/50 truncate w-full text-left">{myCustomStatusMessage || "Profili Düzenle"}</span>
               </div>
             </button>
@@ -1184,9 +1182,9 @@ function App() {
             >
               <div className="flex items-center gap-2">
                 <MessageSquare size={16} className="text-primary-main" />
-                <h3 className="text-sm font-bold text-white/80 uppercase tracking-wider group-hover:text-white transition-colors">Özel Mesajlar</h3>
+                <h3 className="text-sm font-medium text-white/80 group-hover:text-white transition-colors">Özel Mesajlar</h3>
                 {!isDMOpen && Object.values(unreadCounts).reduce((a, b) => a + b, 0) > 0 && (
-                  <span className="ml-1 bg-red-500 text-white text-[10px] font-bold px-1.5 py-0.5 rounded-full shadow-[0_0_8px_rgba(239,68,68,0.6)] animate-pulse">
+                  <span className="ml-1 bg-red-500 text-white text-[10px] font-semibold px-1.5 py-0.5 rounded-full">
                     {Object.values(unreadCounts).reduce((a, b) => a + b, 0)}
                   </span>
                 )}
@@ -1239,7 +1237,7 @@ function App() {
                       {chatPrefs.pinnedDms.includes(user.id) && <Pin size={12} className="shrink-0 text-primary-main/80 rotate-45" aria-label="Sabitlendi" />}
                       {isMuted(dmMuteKey(user.id), chatPrefs) && <BellOff size={12} className="shrink-0 text-white/35" aria-label="Susturuldu" />}
                       {unreadCounts[user.id] > 0 && (
-                        <div className="bg-red-500 text-white text-[10px] font-bold px-2 py-0.5 rounded-full shadow-[0_0_8px_rgba(239,68,68,0.6)] animate-pulse">
+                        <div className="bg-red-500 text-white text-[10px] font-semibold px-2 py-0.5 rounded-full">
                           {unreadCounts[user.id]}
                         </div>
                       )}
@@ -1263,7 +1261,7 @@ function App() {
                 )}
                 <button
                   onClick={() => setIsNewMessageModalOpen(true)}
-                  className="flex-1 flex items-center justify-center gap-2 py-3 rounded-xl bg-primary-main/10 text-primary-main hover:bg-primary-main hover:text-white transition-all font-semibold text-sm border border-primary-main/30 hover:shadow-[0_0_20px_rgba(var(--accent-rgb),0.3)]"
+                  className="flex-1 flex items-center justify-center gap-2 py-3 rounded-xl bg-primary-main/10 text-primary-main hover:bg-primary-main hover:text-white transition-all font-semibold text-sm border border-primary-main/30"
                 >
                   <Plus size={16} />
                   Yeni Mesaj
@@ -1321,7 +1319,7 @@ function App() {
                   <AlertTriangle size={28} className="text-red-400" />
                 </div>
                 <div>
-                  <h3 className="text-lg font-bold text-white">Bu odayı silmek istediğine emin misin?</h3>
+                  <h3 className="text-lg font-semibold text-white">Bu odayı silmek istediğine emin misin?</h3>
                   <p className="text-sm text-white/50 mt-2">
                     <span className="text-white/80 font-semibold">{deleteConfirmRoom.name}</span> odasındaki tüm mesajlar kalıcı olarak silinecektir. Bu işlem geri alınamaz.
                   </p>
@@ -1348,9 +1346,9 @@ function App() {
         )}
       </AnimatePresence>
 
-      {/* Mobil tarih & saat şeridi + aktivite akışı — masaüstünde sağ kolonda */}
+      {/* Mobil tarih & saat şeridi + aktivite akışı — telefonda odaların altında (order-1), masaüstünde sağ kolonda */}
       {authState === 'rooms' && (
-        <div className="md:hidden w-full max-w-[400px] space-y-3">
+        <div className="md:hidden order-1 w-full max-w-[400px] space-y-3">
           <ClockPanel compact />
           {!settings.simpleMode && <ActivityFeed rooms={rooms} />}
         </div>
@@ -1376,45 +1374,36 @@ function App() {
           initial={{ opacity: 0, x: -16 }}
           animate={{ opacity: 1, x: 0 }}
           transition={{ delay: 0.25, duration: 0.5, ease: 'easeOut' }}
-          className="hidden md:flex flex-col justify-center gap-2.5 w-[290px] shrink-0 self-center"
+          className="hidden md:flex flex-col justify-center gap-3 w-[290px] shrink-0 self-center"
         >
-          <span className="text-[11px] font-bold uppercase tracking-widest px-1 mb-1" style={{ color: 'rgba(255,255,255,0.3)' }}>
-            Bazı Özellikler
+          <span className="text-[12px] font-medium px-1 mb-1" style={{ color: 'rgba(255,255,255,0.4)' }}>
+            Neler var
           </span>
+          <ul className="flex flex-col gap-4 px-1">
           {[
-            { icon: Mic, title: 'Sesli Sohbet', desc: 'WebRTC ile kristal netliğinde ses' },
-            { icon: Clapperboard, title: 'İzleme Partisi', desc: 'YouTube videolarını birlikte, senkron izle' },
-            { icon: Zap, title: 'Gerçek Zamanlı', desc: 'Mesajlar, tepkiler ve daha fazlası anında' },
-            { icon: Server, title: 'Topluluk Sunucuları', desc: 'Kendi sunucunu kur, davet linkiyle paylaş' },
-            { icon: MonitorUp, title: 'Ekran Paylaşımı', desc: 'Görüntülü görüşme ve ekran paylaşımı' },
-          ].map((f, i) => (
-            <motion.div
-              key={f.title}
-              initial={{ opacity: 0, x: -24, filter: 'blur(6px)' }}
-              animate={{ opacity: 1, x: 0, filter: 'blur(0px)' }}
-              transition={{ ...spring.smooth, delay: 0.3 + i * 0.07 }}
-              whileHover={{ x: 6 }}
-              className="group glass-panel rounded-2xl! flex items-center gap-3 p-3"
-            >
-              <div className="w-10 h-10 rounded-xl flex items-center justify-center shrink-0 transition-transform duration-300 group-hover:scale-110 group-hover:-rotate-6"
-                style={{ background: 'linear-gradient(135deg, rgba(var(--accent-rgb),0.22), rgba(var(--accent-light-rgb),0.10))', border: '1px solid rgba(var(--accent-rgb),0.3)' }}>
-                <f.icon size={18} className="text-white" aria-hidden />
-              </div>
+            { icon: Mic, title: 'Sesli sohbet', desc: 'Odaya gir, bas-konuş ya da açık mikrofonla konuş' },
+            { icon: Clapperboard, title: 'İzleme partisi', desc: 'YouTube videolarını aynı anda birlikte izle' },
+            { icon: Zap, title: 'Anlık mesajlaşma', desc: 'Mesaj, tepki, GIF ve dosya paylaşımı' },
+            { icon: Server, title: 'Topluluk sunucuları', desc: 'Kendi sunucunu kur, davet linkiyle paylaş' },
+            { icon: MonitorUp, title: 'Ekran paylaşımı', desc: 'Kamerayı ya da ekranını odayla paylaş' },
+          ].map((f) => (
+            <li key={f.title} className="flex items-start gap-3">
+              <f.icon size={18} strokeWidth={1.75} className="mt-0.5 shrink-0" style={{ color: 'rgba(255,255,255,0.55)' }} aria-hidden />
               <div className="min-w-0">
-                <div className="text-[13px] font-semibold text-white leading-tight">{f.title}</div>
-                <div className="text-[11px] mt-0.5 leading-snug" style={{ color: 'rgba(255,255,255,0.4)' }}>{f.desc}</div>
+                <div className="text-[14px] font-medium leading-tight" style={{ color: 'rgba(255,255,255,0.88)' }}>{f.title}</div>
+                <div className="text-[12px] mt-1 leading-snug" style={{ color: 'rgba(255,255,255,0.45)' }}>{f.desc}</div>
               </div>
-            </motion.div>
+            </li>
           ))}
+          </ul>
 
           {/* MADE BY EFECAN — özelliklerin altında */}
           <div className="flex items-center justify-center pt-2 pointer-events-none">
             <span
-              className="text-[10px] font-bold tracking-[0.3em] uppercase opacity-60 mix-blend-screen"
+              className="text-[10px] font-medium tracking-[0.3em] uppercase"
               style={{
                 fontFamily: "'Orbitron', sans-serif",
-                color: '#F8FAFC',
-                textShadow: '0 0 5px rgba(var(--accent-rgb),0.8), 0 0 10px rgba(var(--accent-rgb),0.6)'
+                color: 'rgba(248,250,252,0.55)',
               }}>
               MADE BY EFECAN
             </span>
@@ -1452,7 +1441,7 @@ function App() {
               >
                 {/* Ön Yüz - Sandalye Logosu */}
                 <div 
-                  className="absolute inset-0 rounded-3xl overflow-hidden transition-all duration-500 group-hover:scale-110 group-hover:-translate-y-1"
+                  className="absolute inset-0 rounded-3xl overflow-hidden transition-all duration-500 group-hover:-translate-y-1"
                   style={{
                     backfaceVisibility: 'hidden',
                     boxShadow: '0 8px 32px rgba(var(--accent-rgb),0.3), 0 0 0 1px rgba(255,255,255,0.08)',
@@ -1466,7 +1455,7 @@ function App() {
 
                 {/* Arka Yüz - SM Logosu */}
                 <div 
-                  className="absolute inset-0 rounded-3xl overflow-hidden flex items-center justify-center transition-all duration-500 group-hover:scale-110 group-hover:-translate-y-1"
+                  className="absolute inset-0 rounded-3xl overflow-hidden flex items-center justify-center transition-all duration-500 group-hover:-translate-y-1"
                   style={{
                     backfaceVisibility: 'hidden',
                     transform: 'rotateY(180deg)',
@@ -1481,12 +1470,14 @@ function App() {
               </div>
             </div>
 
-            <div className="absolute -inset-1.5 rounded-3xl border border-primary-main/0 group-hover:border-primary-main/30 transition-all duration-500 group-hover:scale-105 pointer-events-none" />
+            <div className="absolute -inset-1.5 rounded-3xl border border-primary-main/0 group-hover:border-primary-main/30 transition-all duration-500 pointer-events-none" />
           </div>
           <AnimatedTitle />
-          <p className="text-[14px]" style={{ color: 'rgba(255,255,255,0.35)' }}>
-            {authState === 'rooms' ? `Hoş geldin, ${username}` : (authState === 'login' ? 'Hesabına giriş yap' : 'Yeni hesap oluştur')}
-          </p>
+          {authState !== 'rooms' && (
+            <p className="text-[14px]" style={{ color: 'rgba(255,255,255,0.45)' }}>
+              {authState === 'login' ? 'Hesabına giriş yap' : 'Yeni hesap oluştur'}
+            </p>
+          )}
         </motion.div>
 
         {/* Auth ekranlarında içerik kart yüksekliğini aşarsa taşmak yerine kayar */}
@@ -1529,7 +1520,7 @@ function App() {
                  type="submit"
                  disabled={isLoading}
                  className="btn-fx btn-primary relative w-full py-3.5 mt-1 rounded-2xl text-white font-semibold text-[15px] overflow-hidden cursor-pointer"
-                 style={{ background: 'linear-gradient(135deg, var(--color-primary-main) 0%, var(--accent-fill-end) 50%, var(--color-primary-main) 100%)', boxShadow: '0 8px 32px rgba(var(--accent-rgb),0.35), 0 1px 0 rgba(255,255,255,0.15) inset', opacity: isLoading ? 0.7 : 1 }}>
+                 style={{ background: 'var(--color-primary-main)', boxShadow: '0 1px 0 rgba(255,255,255,0.12) inset', opacity: isLoading ? 0.7 : 1 }}>
                  {isLoading ? 'Gönderiliyor...' : 'Şifre Sıfırlama Linki Gönder'}
                </button>
                <div className="text-center pt-1.5">
@@ -1563,7 +1554,7 @@ function App() {
                  type="submit"
                  disabled={isLoading}
                  className="btn-fx btn-primary relative w-full py-3.5 mt-1 rounded-2xl text-white font-semibold text-[15px] overflow-hidden cursor-pointer"
-                 style={{ background: 'linear-gradient(135deg, var(--color-primary-main) 0%, var(--accent-fill-end) 50%, var(--color-primary-main) 100%)', boxShadow: '0 8px 32px rgba(var(--accent-rgb),0.35), 0 1px 0 rgba(255,255,255,0.15) inset', opacity: isLoading ? 0.7 : 1 }}>
+                 style={{ background: 'var(--color-primary-main)', boxShadow: '0 1px 0 rgba(255,255,255,0.12) inset', opacity: isLoading ? 0.7 : 1 }}>
                  {isLoading ? 'Güncelleniyor...' : 'Şifreyi Güncelle'}
                </button>
              </form>
@@ -1572,7 +1563,7 @@ function App() {
               
               {authState === 'register' && (
                 <div>
-                  <label className="block text-[11px] font-semibold uppercase tracking-wider mb-1 px-1 transition-colors duration-200"
+                  <label className="block text-[11px] font-semibold mb-1 px-1 transition-colors duration-200"
                     style={{ color: focused === 'username' ? 'rgba(var(--accent-rgb),0.9)' : 'rgba(255,255,255,0.35)' }}>
                     Kullanıcı Adı
                   </label>
@@ -1599,7 +1590,7 @@ function App() {
               )}
 
               <div>
-                <label className="block text-[11px] font-semibold uppercase tracking-wider mb-1 px-1 transition-colors duration-200"
+                <label className="block text-[11px] font-semibold mb-1 px-1 transition-colors duration-200"
                   style={{ color: focused === 'email' ? 'rgba(var(--accent-rgb),0.9)' : 'rgba(255,255,255,0.35)' }}>
                   E-posta
                 </label>
@@ -1625,7 +1616,7 @@ function App() {
               </div>
 
               <div>
-                <label className="block text-[11px] font-semibold uppercase tracking-wider mb-1 px-1 transition-colors duration-200"
+                <label className="block text-[11px] font-semibold mb-1 px-1 transition-colors duration-200"
                   style={{ color: focused === 'password' ? 'rgba(var(--accent-rgb),0.9)' : 'rgba(255,255,255,0.35)' }}>
                   Şifre
                 </label>
@@ -1679,7 +1670,7 @@ function App() {
                   )}
 
                   <div>
-                    <label className="block text-[11px] font-semibold uppercase tracking-wider mb-1 px-1 transition-colors duration-200"
+                    <label className="block text-[11px] font-semibold mb-1 px-1 transition-colors duration-200"
                       style={{ color: focused === 'passwordConfirm' ? 'rgba(var(--accent-rgb),0.9)' : 'rgba(255,255,255,0.35)' }}>
                       Şifre (Tekrar)
                     </label>
@@ -1715,9 +1706,8 @@ function App() {
                 type="submit"
                 disabled={isLoading}
                 className="btn-fx btn-primary relative w-full py-3.5 mt-1 rounded-2xl text-white font-semibold text-[15px] overflow-hidden cursor-pointer"
-                style={{ background: 'linear-gradient(135deg, var(--color-primary-main) 0%, var(--accent-fill-end) 50%, var(--color-primary-main) 100%)', boxShadow: '0 8px 32px rgba(var(--accent-rgb),0.35), 0 1px 0 rgba(255,255,255,0.15) inset', opacity: isLoading ? 0.7 : 1 }}>
+                style={{ background: 'var(--color-primary-main)', boxShadow: '0 1px 0 rgba(255,255,255,0.12) inset', opacity: isLoading ? 0.7 : 1 }}>
                 <span className="relative flex items-center justify-center gap-2">
-                  <Sparkles size={16} />
                   {isLoading ? 'Bekleniyor...' : (authState === 'login' ? 'Giriş Yap' : 'Kayıt Ol')}
                 </span>
               </button>
@@ -1744,7 +1734,7 @@ function App() {
               {/* "veya" ayracı */}
               <div className="flex items-center gap-3 pt-1">
                 <div className="flex-1 h-px" style={{ background: 'linear-gradient(to right, transparent, rgba(255,255,255,0.12))' }} />
-                <span className="text-[11px] uppercase tracking-widest font-medium" style={{ color: 'rgba(255,255,255,0.25)' }}>veya</span>
+                <span className="text-[11px] font-medium" style={{ color: 'rgba(255,255,255,0.25)' }}>veya</span>
                 <div className="flex-1 h-px" style={{ background: 'linear-gradient(to left, transparent, rgba(255,255,255,0.12))' }} />
               </div>
 
@@ -1759,10 +1749,7 @@ function App() {
               >
                 <span className="opacity-60"><GoogleIcon /></span>
                 Google ile {authState === 'login' ? 'giriş yap' : 'kayıt ol'}
-                <span className="absolute right-3 top-1/2 -translate-y-1/2 text-[9px] font-bold uppercase tracking-wider px-2 py-1 rounded-full"
-                  style={{ background: 'rgba(var(--accent-rgb),0.12)', color: 'rgba(var(--accent-rgb),0.9)', border: '1px solid rgba(var(--accent-rgb),0.3)' }}>
-                  Yakında
-                </span>
+                <span className="text-[12px] font-normal" style={{ color: 'rgba(255,255,255,0.3)' }}>· yakında</span>
               </button>
 
               <div className="text-center pt-1.5">
@@ -1788,7 +1775,7 @@ function App() {
           ) : (
             <motion.div variants={itemVariants} className="space-y-3 pt-2 flex-1 flex flex-col min-h-0">
               <div className="flex items-center justify-between mb-4">
-                <span className="text-[11px] font-semibold uppercase tracking-widest" style={{ color: 'rgba(255,255,255,0.25)' }}>
+                <span className="text-[12px] font-medium" style={{ color: 'rgba(255,255,255,0.45)' }}>
                   Aktif Odalar
                 </span>
                 <div className="flex items-center gap-3">
@@ -1833,7 +1820,7 @@ function App() {
                       </div>
                     </span>
                   </div>
-                  <button onClick={handleLogout} className="text-[11px] text-red-400 hover:text-red-300 transition uppercase tracking-wider font-bold">
+                  <button onClick={handleLogout} className="text-[11px] text-red-400 hover:text-red-300 transition font-medium">
                     Çıkış
                   </button>
                 </div>
@@ -1866,7 +1853,7 @@ function App() {
                         type="text"
                         value={roomSearchQuery}
                         onChange={(e) => setRoomSearchQuery(e.target.value)}
-                        placeholder="İsim veya oda kodu ile ara..."
+                        placeholder="Oda adı veya kodu"
                         className="w-full bg-white/[0.03] border border-white/10 rounded-2xl pl-10 pr-9 py-3 text-white text-sm placeholder:text-white/25 outline-none focus:border-primary-main/50 transition-colors"
                       />
                       {roomSearchQuery && (
@@ -1983,11 +1970,10 @@ function App() {
         {authState === 'rooms' && (
           <div className="mt-auto pt-4 flex items-center justify-center pointer-events-none w-full">
             <span
-              className="text-[10px] font-bold tracking-[0.3em] uppercase opacity-60 mix-blend-screen"
+              className="text-[10px] font-medium tracking-[0.3em] uppercase"
               style={{
                 fontFamily: "'Orbitron', sans-serif",
-                color: '#F8FAFC',
-                textShadow: '0 0 5px rgba(var(--accent-rgb),0.8), 0 0 10px rgba(var(--accent-rgb),0.6)'
+                color: 'rgba(248,250,252,0.55)',
               }}>
               MADE BY EFECAN
             </span>
@@ -1999,11 +1985,10 @@ function App() {
       {authState !== 'rooms' && (
         <div className="md:hidden flex items-center justify-center pt-1 pb-2 pointer-events-none">
           <span
-            className="text-[10px] font-bold tracking-[0.3em] uppercase opacity-60 mix-blend-screen"
+            className="text-[10px] font-medium tracking-[0.3em] uppercase"
             style={{
               fontFamily: "'Orbitron', sans-serif",
-              color: '#F8FAFC',
-              textShadow: '0 0 5px rgba(var(--accent-rgb),0.8), 0 0 10px rgba(var(--accent-rgb),0.6)'
+              color: 'rgba(248,250,252,0.55)',
             }}>
             MADE BY EFECAN
           </span>
@@ -2043,15 +2028,15 @@ function App() {
           <motion.div initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.2, type: 'spring', stiffness: 260, damping: 28 }}
             className="shrink-0 flex items-center justify-center gap-3 p-4 glass-panel">
             <a href="https://github.com/efecanefee" target="_blank" rel="noopener noreferrer"
-               className="p-3 rounded-2xl bg-bg-surface/80 border border-white/10 text-white/70 hover:text-white hover:bg-bg-surface hover:border-primary-main/50 hover:shadow-[0_0_15px_rgba(var(--accent-rgb),0.6)] transition-all duration-300">
+               className="p-3 rounded-2xl bg-bg-surface/80 border border-white/10 text-white/70 hover:text-white hover:bg-bg-surface hover:border-primary-main/50 transition-all duration-300">
               <Github size={20} />
             </a>
             <a href="https://www.linkedin.com/in/efecanefee/" target="_blank" rel="noopener noreferrer"
-               className="p-3 rounded-2xl bg-bg-surface/80 border border-white/10 text-white/70 hover:text-white hover:bg-bg-surface hover:border-[#0a66c2]/50 hover:shadow-[0_0_15px_rgba(10,102,194,0.6)] transition-all duration-300">
+               className="p-3 rounded-2xl bg-bg-surface/80 border border-white/10 text-white/70 hover:text-white hover:bg-bg-surface hover:border-[#0a66c2]/50 transition-all duration-300">
               <Linkedin size={20} />
             </a>
             <a href="https://www.instagram.com/efecan.efeee/" target="_blank" rel="noopener noreferrer"
-               className="p-3 rounded-2xl bg-bg-surface/80 border border-white/10 text-white/70 hover:text-white hover:bg-bg-surface hover:border-[#e1306c]/50 hover:shadow-[0_0_15px_rgba(225,48,108,0.6)] transition-all duration-300">
+               className="p-3 rounded-2xl bg-bg-surface/80 border border-white/10 text-white/70 hover:text-white hover:bg-bg-surface hover:border-[#e1306c]/50 transition-all duration-300">
               <Instagram size={20} />
             </a>
           </motion.div>
@@ -2071,15 +2056,15 @@ function App() {
       <motion.div initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.3, duration: 0.3 }}
         className="md:hidden flex flex-row justify-center gap-3 mt-4 mb-2 w-full">
         <a href="https://github.com/efecanefee" target="_blank" rel="noopener noreferrer" 
-           className="p-3 rounded-2xl bg-bg-surface/80 border border-white/10 text-white/70 hover:text-white hover:bg-bg-surface hover:border-primary-main/50 hover:shadow-[0_0_15px_rgba(var(--accent-rgb),0.6)] transition-all duration-300">
+           className="p-3 rounded-2xl bg-bg-surface/80 border border-white/10 text-white/70 hover:text-white hover:bg-bg-surface hover:border-primary-main/50 transition-all duration-300">
           <Github size={20} />
         </a>
         <a href="https://www.linkedin.com/in/efecanefee/" target="_blank" rel="noopener noreferrer" 
-           className="p-3 rounded-2xl bg-bg-surface/80 border border-white/10 text-white/70 hover:text-white hover:bg-bg-surface hover:border-[#0a66c2]/50 hover:shadow-[0_0_15px_rgba(10,102,194,0.6)] transition-all duration-300">
+           className="p-3 rounded-2xl bg-bg-surface/80 border border-white/10 text-white/70 hover:text-white hover:bg-bg-surface hover:border-[#0a66c2]/50 transition-all duration-300">
           <Linkedin size={20} />
         </a>
         <a href="https://www.instagram.com/efecan.efeee/" target="_blank" rel="noopener noreferrer" 
-           className="p-3 rounded-2xl bg-bg-surface/80 border border-white/10 text-white/70 hover:text-white hover:bg-bg-surface hover:border-[#e1306c]/50 hover:shadow-[0_0_15px_rgba(225,48,108,0.6)] transition-all duration-300">
+           className="p-3 rounded-2xl bg-bg-surface/80 border border-white/10 text-white/70 hover:text-white hover:bg-bg-surface hover:border-[#e1306c]/50 transition-all duration-300">
           <Instagram size={20} />
         </a>
       </motion.div>

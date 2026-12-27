@@ -10,7 +10,7 @@ import {
 import CustomEmojiImg from './CustomEmojiImg';
 
 const MAX_EMOJIS = 50;
-const sectionLabel = 'text-[12px] font-semibold uppercase tracking-wider text-text-muted flex items-center gap-1.5';
+const sectionLabel = 'text-[12px] font-semibold text-text-muted flex items-center gap-1.5';
 const inputCls = 'w-full bg-white/[0.03] border border-border-main rounded-xl px-3 py-2.5 text-text-main text-sm placeholder:text-text-muted outline-none focus:border-primary-main/50 transition-colors';
 const primaryBtn = 'flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg text-sm font-semibold text-text-main transition-all disabled:opacity-40 disabled:cursor-not-allowed';
 const primaryBg = { background: 'linear-gradient(135deg, var(--color-primary-main) 0%, var(--accent-fill-end) 100%)' };
@@ -187,7 +187,7 @@ const RoomSettingsModal: React.FC<RoomSettingsModalProps> = ({
         {/* Başlık */}
         <div className="flex items-center justify-between px-5 py-4 border-b border-border-main">
           <div>
-            <h2 className="text-text-main font-bold text-[16px]">Oda Ayarları</h2>
+            <h2 className="text-text-main font-semibold text-[16px]">Oda Ayarları</h2>
             <p className="text-text-muted text-[12px] mt-0.5">{roomName}</p>
           </div>
           <button onClick={onClose} className="text-text-muted hover:text-text-main transition-colors">
@@ -199,13 +199,13 @@ const RoomSettingsModal: React.FC<RoomSettingsModalProps> = ({
           {/* Açıklama */}
           {isOwner && (
           <div>
-            <label className="text-[12px] font-semibold uppercase tracking-wider text-text-muted">Açıklama</label>
+            <label className="text-[12px] font-semibold text-text-muted">Açıklama</label>
             <textarea
               value={description}
               maxLength={200}
               onChange={(e) => setDescription(e.target.value)}
               rows={2}
-              placeholder="Oda hakkında kısa bir açıklama..."
+              placeholder="Oda hakkında kısa bir açıklama"
               className="mt-2 w-full bg-white/[0.03] border border-border-main rounded-xl px-3 py-2.5 text-text-main text-sm placeholder:text-text-muted outline-none focus:border-primary-main/50 transition-colors resize-none"
             />
             <div className="flex items-center justify-between mt-2">
@@ -322,7 +322,7 @@ const RoomSettingsModal: React.FC<RoomSettingsModalProps> = ({
 
           {/* Yasaklılar */}
           <div>
-            <label className="text-[12px] font-semibold uppercase tracking-wider text-text-muted flex items-center gap-1.5">
+            <label className="text-[12px] font-semibold text-text-muted flex items-center gap-1.5">
               <Ban size={13} /> Yasaklılar {!loadingBans && `(${bans.length})`}
             </label>
             <div className="mt-2 space-y-1.5">

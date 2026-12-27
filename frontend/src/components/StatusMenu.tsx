@@ -168,7 +168,7 @@ export default function StatusMenu({ isOpen, onClose, currentStatus, currentMess
                   value={gameInput}
                   maxLength={40}
                   onChange={(e) => setGameInput(e.target.value)}
-                  placeholder="Başka bir oyun yaz..."
+                  placeholder="Başka bir oyun"
                   className="flex-1 min-w-0 bg-white/5 border border-white/10 rounded-lg px-3 py-1.5 text-sm text-white focus:outline-none focus:border-primary-main"
                   onKeyDown={(e) => {
                     if (e.key === 'Enter') handleSetGame(gameInput);

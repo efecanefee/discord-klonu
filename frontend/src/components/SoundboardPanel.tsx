@@ -358,7 +358,7 @@ const SoundboardPanel: React.FC<SoundboardPanelProps> = ({ isOpen, onClose, room
           <div className="relative px-3 pt-3 pb-2 shrink-0">
             <div className="pointer-events-none absolute inset-0 opacity-25 sb-gradient [mask-image:linear-gradient(to_bottom,black,transparent)]" />
             <div className="relative flex items-center justify-between">
-              <span className="text-sm font-bold flex items-center gap-2 font-display">
+              <span className="text-sm font-semibold flex items-center gap-2 font-display">
                 <span className="w-7 h-7 rounded-lg sb-gradient flex items-center justify-center text-white shadow-[0_4px_14px_-2px_rgba(var(--sb-rgb),0.7)]">
                   <Volume2 size={15} />
                 </span>
@@ -563,7 +563,7 @@ const SoundboardPanel: React.FC<SoundboardPanelProps> = ({ isOpen, onClose, room
                   <input
                     value={storeQuery}
                     onChange={e => setStoreQuery(e.target.value)}
-                    placeholder="Ses ya da kullanıcı ara..."
+                    placeholder="Ses veya kullanıcı ara"
                     maxLength={50}
                     className="w-full pl-8 pr-3 py-2 rounded-xl bg-bg-base border border-border-main text-xs text-text-main placeholder:text-text-muted focus:outline-none focus:border-[var(--sb-from)] transition-colors"
                   />
@@ -594,7 +594,7 @@ const SoundboardPanel: React.FC<SoundboardPanelProps> = ({ isOpen, onClose, room
                       <div className="min-w-0 flex-1">
                         <div className="flex items-center gap-1.5">
                           {storeSort !== 'new' && idx < 3 && !debouncedQuery && (
-                            <span className="text-[10px] font-bold sb-gradient-text">#{idx + 1}</span>
+                            <span className="text-[10px] font-semibold sb-gradient-text">#{idx + 1}</span>
                           )}
                           <span className="text-xs font-semibold text-text-main truncate">{item.name}</span>
                         </div>
@@ -628,7 +628,7 @@ const SoundboardPanel: React.FC<SoundboardPanelProps> = ({ isOpen, onClose, room
                 )}
                 {!storeLoading && storeItems.length === 0 && (
                   <p className="py-6 text-[11px] text-text-muted text-center">
-                    {debouncedQuery ? 'Aramana uyan ses yok.' : 'Mağaza henüz boş. İlk sesi sen yükle, herkes görsün!'}
+                    {debouncedQuery ? 'Aramana uyan ses yok.' : 'Mağaza henüz boş. İlk sesi sen yükleyebilirsin.'}
                   </p>
                 )}
                 {!storeLoading && storeHasMore && (

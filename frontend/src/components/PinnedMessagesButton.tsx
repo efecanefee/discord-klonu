@@ -49,7 +49,7 @@ const PinnedMessagesButton: React.FC<PinnedMessagesButtonProps> = ({ pins, canPi
             >
                 <Pin size={18} />
                 {pins.length > 0 && (
-                    <span className="anim-pop absolute -top-1.5 -right-1.5 min-w-[18px] h-[18px] px-1 flex items-center justify-center rounded-full bg-primary-main text-white text-[10px] font-bold">
+                    <span className="anim-pop absolute -top-1.5 -right-1.5 min-w-[18px] h-[18px] px-1 flex items-center justify-center rounded-full bg-primary-main text-white text-[10px] font-semibold">
                         {pins.length}
                     </span>
                 )}
@@ -67,7 +67,7 @@ const PinnedMessagesButton: React.FC<PinnedMessagesButtonProps> = ({ pins, canPi
                                 className="glass-panel !rounded-2xl overflow-hidden"
                             >
                                 <div className="flex items-center justify-between px-4 py-3 border-b border-white/5">
-                                    <span className="flex items-center gap-2 text-sm font-bold text-text-main">
+                                    <span className="flex items-center gap-2 text-sm font-semibold text-text-main">
                                         <Pin size={15} className="text-primary-main" /> Sabitlenmiş Mesajlar
                                     </span>
                                     <button onClick={() => setOpen(false)} className="p-1 rounded-lg text-text-muted hover:text-text-main hover:bg-white/5 transition-colors cursor-pointer" aria-label="Kapat">
@@ -116,7 +116,7 @@ const PinnedMessagesButton: React.FC<PinnedMessagesButtonProps> = ({ pins, canPi
                                                 <p className="mt-1.5 text-[13px] leading-snug text-text-main/90 whitespace-pre-wrap break-words line-clamp-4">{p.text}</p>
                                             )}
                                             {p.pinnedBy && (
-                                                <p className="mt-1.5 text-[10px] uppercase tracking-wider text-text-muted/70">📌 {p.pinnedBy} sabitledi</p>
+                                                <p className="mt-1.5 text-[10px] text-text-muted/70">📌 {p.pinnedBy} sabitledi</p>
                                             )}
                                         </div>
                                     ))}

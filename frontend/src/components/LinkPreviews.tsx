@@ -58,7 +58,7 @@ const TweetCard: React.FC<{ p: LinkPreview }> = ({ p }) => (
         ? <img src={p.authorAvatar} alt="" loading="lazy" className="w-8 h-8 rounded-full object-cover bg-bg-base" />
         : <span className="w-8 h-8 rounded-full bg-bg-base" />}
       <div className="min-w-0 flex-1 leading-tight">
-        <div className="text-[13px] font-bold text-text-main truncate">{p.author}</div>
+        <div className="text-[13px] font-semibold text-text-main truncate">{p.author}</div>
         {p.authorHandle && <div className="text-[11px] text-text-muted truncate">@{p.authorHandle}</div>}
       </div>
       <span className="text-[15px] font-black text-text-main" aria-label="X">𝕏</span>

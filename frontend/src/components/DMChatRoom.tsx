@@ -333,22 +333,22 @@ const DMChatRoom: React.FC<DMChatRoomProps> = ({ currentUser, targetUser, API_BA
         <div className="absolute -bottom-[20%] -left-[10%] w-[60vw] h-[60vw] rounded-full bg-[rgba(var(--accent-light-rgb),0.05)] blur-[120px]" />
       </div>
 
-      <div className="h-[88px] shrink-0 border-b border-white/5 bg-white/[0.02] flex items-center justify-between px-4 sm:px-8 relative z-10">
+      <div className="h-16 sm:h-[88px] shrink-0 border-b border-white/5 bg-white/[0.02] flex items-center justify-between gap-2 px-2 sm:px-8 relative z-10">
         <div className="flex items-center gap-2 sm:gap-4 min-w-0">
           <button
             onClick={onLeave}
-            className="shrink-0 p-3 min-w-[44px] min-h-[44px] flex items-center justify-center hover:bg-white/10 rounded-xl text-white/50 hover:text-white transition-colors cursor-pointer"
+            className="shrink-0 p-2 sm:p-3 min-w-[40px] min-h-[40px] sm:min-w-[44px] sm:min-h-[44px] flex items-center justify-center hover:bg-white/10 rounded-xl text-white/50 hover:text-white transition-colors cursor-pointer"
           >
             ←
           </button>
           <div className="relative shrink-0">
-            <div className="w-11 h-11 sm:w-12 sm:h-12 rounded-full overflow-hidden flex items-center justify-center text-2xl bg-panel-raised border border-panel-line shadow-lg">
+            <div className="w-10 h-10 sm:w-12 sm:h-12 rounded-full overflow-hidden flex items-center justify-center text-2xl bg-panel-raised border border-panel-line shadow-lg">
               {renderAvatar(targetUser.avatarId)}
             </div>
             <div className={`absolute -bottom-1 -right-1 w-4 h-4 border-2 border-panel-deep rounded-full ${targetUser.customStatus === 'online' ? 'bg-green-500' : targetUser.customStatus === 'idle' ? 'bg-yellow-500' : targetUser.customStatus === 'dnd' ? 'bg-red-500' : 'bg-gray-500'}`} />
           </div>
           <div className="min-w-0">
-            <h2 className="text-lg sm:text-xl font-bold text-white flex items-center gap-2 truncate">
+            <h2 className="text-lg sm:text-xl font-semibold text-white flex items-center gap-2 truncate">
               {targetUser.username}
             </h2>
             <p className="text-xs sm:text-sm text-white/50 truncate">
@@ -363,19 +363,19 @@ const DMChatRoom: React.FC<DMChatRoomProps> = ({ currentUser, targetUser, API_BA
           </div>
         </div>
 
-        <div className={`flex items-center gap-1.5 shrink-0 ${reserveCloseSpace ? 'mr-10' : ''}`}>
+        <div className={`flex items-center gap-0.5 sm:gap-1.5 shrink-0 ${reserveCloseSpace ? 'mr-10' : ''}`}>
           <button onClick={() => setDmPinned(targetUser.id, !isPinned)} disabled={iBlocked}
             title={isPinned ? 'Sabitlemeyi kaldır' : 'Sohbeti en üste sabitle'} aria-label={isPinned ? 'Sabitlemeyi kaldır' : 'Sohbeti sabitle'}
-            className={`p-2.5 rounded-xl transition-colors cursor-pointer disabled:opacity-30 disabled:cursor-not-allowed ${isPinned ? 'text-primary-main bg-primary-main/10' : 'text-white/50 hover:text-white hover:bg-white/10'}`}>
+            className={`p-2 sm:p-2.5 rounded-xl transition-colors cursor-pointer disabled:opacity-30 disabled:cursor-not-allowed ${isPinned ? 'text-primary-main bg-primary-main/10' : 'text-white/50 hover:text-white hover:bg-white/10'}`}>
             {isPinned ? <PinOff size={18} /> : <Pin size={18} />}
           </button>
           <MessageSearchButton search={searchDm} people={dmSearchPeople} myUsername={currentUser.username} onJump={jumpToDm} resetKey={targetUser.id}
-            className="relative p-2.5 rounded-xl text-white/50 hover:text-white hover:bg-white/10 transition-colors cursor-pointer" />
+            className="relative p-2 sm:p-2.5 rounded-xl text-white/50 hover:text-white hover:bg-white/10 transition-colors cursor-pointer" />
           <MuteMenuButton muteKey={dmMuteKey(targetUser.id)} targetLabel="Sohbeti"
-            className="p-2.5 rounded-xl text-white/50 hover:text-white hover:bg-white/10 transition-colors cursor-pointer" />
-          <SavedMessagesButton className="p-2.5 rounded-xl text-white/50 hover:text-white hover:bg-white/10 transition-colors cursor-pointer" />
+            className="p-2 sm:p-2.5 rounded-xl text-white/50 hover:text-white hover:bg-white/10 transition-colors cursor-pointer" />
+          <SavedMessagesButton className="p-2 sm:p-2.5 rounded-xl text-white/50 hover:text-white hover:bg-white/10 transition-colors cursor-pointer" />
           <button ref={moreButtonRef} onClick={() => setShowMore(o => !o)} title="Diğer" aria-label="Diğer seçenekler"
-            className="p-2.5 rounded-xl text-white/50 hover:text-white hover:bg-white/10 transition-colors cursor-pointer">
+            className="p-2 sm:p-2.5 rounded-xl text-white/50 hover:text-white hover:bg-white/10 transition-colors cursor-pointer">
             <MoreVertical size={18} />
           </button>
           <AnchoredPanel open={showMore} anchorRef={moreButtonRef} onClose={() => setShowMore(false)} width={210}>
@@ -389,12 +389,12 @@ const DMChatRoom: React.FC<DMChatRoomProps> = ({ currentUser, targetUser, API_BA
         </div>
       </div>
 
-      <div ref={chatScrollRef} onScroll={handleChatScroll} className="flex-1 overflow-y-auto custom-scrollbar p-6 space-y-6">
+      <div ref={chatScrollRef} onScroll={handleChatScroll} className="flex-1 overflow-y-auto custom-scrollbar p-4 sm:p-6 space-y-6">
         {isLoading ? (
           <div className="flex items-center justify-center h-full text-white/30">Yükleniyor...</div>
         ) : messages.length === 0 ? (
           <div className="flex items-center justify-center h-full text-white/30 text-sm">
-            Mesaj geçmişi bulunmuyor. İlk mesajı sen gönder!
+            Henüz mesaj yok
           </div>
         ) : (
           messages.map((msg, idx) => {
@@ -406,7 +406,7 @@ const DMChatRoom: React.FC<DMChatRoomProps> = ({ currentUser, targetUser, API_BA
               {msg.id === firstUnreadId && (
                 <div className="flex items-center gap-3 my-3" aria-label="Yeni mesajlar">
                   <div className="flex-1 h-px bg-red-400/50" />
-                  <span className="text-[10px] font-bold uppercase tracking-wider text-red-400">Yeni Mesajlar</span>
+                  <span className="text-[10px] font-medium text-red-400">Yeni Mesajlar</span>
                   <div className="flex-1 h-px bg-red-400/50" />
                 </div>
               )}
@@ -549,7 +549,7 @@ const DMChatRoom: React.FC<DMChatRoomProps> = ({ currentUser, targetUser, API_BA
             }}
             onPaste={pastedImage.onPaste}
             onKeyDown={(e) => { if (e.key === 'Escape' && pastedImage.file) { pastedImage.clear(); return; } handleInputKeyDown(e); }}
-            placeholder={isUploading ? 'Dosya yükleniyor...' : `@${targetUser.username} kişisine mesaj gönder...`}
+            placeholder={isUploading ? 'Dosya yükleniyor...' : `@${targetUser.username} kişisine mesaj`}
             disabled={isUploading}
             className="w-full bg-transparent py-4 text-[15px] text-white placeholder:text-white/30 outline-none flex-1"
           />
