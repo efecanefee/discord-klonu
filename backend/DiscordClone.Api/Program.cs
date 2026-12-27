@@ -7,7 +7,6 @@ using Microsoft.IdentityModel.Tokens;
 using System.Text;
 using Resend;
 using Microsoft.Extensions.DependencyInjection;
-using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.Extensions.Caching.Memory;
 using System.Threading.RateLimiting;
@@ -186,19 +185,19 @@ builder.Services.AddHostedService<MessageCleanupService>();
 builder.Services.AddHostedService<KeepAliveService>();
 builder.Services.AddHostedService<FeedReminderService>();
 
-// Render önünde bir vekil sunucu var; gerçek istemci IP'si X-Forwarded-For'un son
-// girdisindedir (Render ekler). Deneme sınırları bu IP'ye göre tutulur.
-builder.Services.Configure<ForwardedHeadersOptions>(o =>
-{
-    o.ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto;
-    o.ForwardLimit = 1;
-    o.KnownIPNetworks.Clear();
-    o.KnownProxies.Clear();
-});
-
 // Deneme sınırları: şifre tahmini, toplu sahte hesap, e-posta bombardımanı ve oda kodu
 // taramasına karşı. Aşılırsa 429 ve sade bir mesaj döner.
-static string ClientIp(HttpContext ctx) => ctx.Connection.RemoteIpAddress?.ToString() ?? "unknown";
+// Render'da istek birkaç vekil sunucudan (Cloudflare + Render) geçer; bağlantı adresi
+// herkes için aynıdır. Gerçek istemci adresi bu başlıklardadır. Başlık uydurulsa bile
+// en kötü durumda o kişi sınırı aşar; başkalarını kilitleyemez.
+static string ClientIp(HttpContext ctx)
+{
+    var h = ctx.Request.Headers;
+    var ip = h["CF-Connecting-IP"].FirstOrDefault()
+        ?? h["True-Client-IP"].FirstOrDefault()
+        ?? h["X-Forwarded-For"].FirstOrDefault()?.Split(',')[0];
+    return string.IsNullOrWhiteSpace(ip) ? ctx.Connection.RemoteIpAddress?.ToString() ?? "unknown" : ip.Trim();
+}
 builder.Services.AddRateLimiter(options =>
 {
     options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
@@ -649,7 +648,6 @@ if (app.Environment.IsDevelopment())
     app.UseHttpsRedirection();
 }
 
-app.UseForwardedHeaders();
 app.UseRouting();
 app.UseCors("AllowFrontend");
 app.UseStaticFiles(); // uploads klasörü için
