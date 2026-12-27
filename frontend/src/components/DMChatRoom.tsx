@@ -1,3 +1,6 @@
+import { formatClock } from '../utils/timeFormat';
+import ComposerInput from './ComposerInput';
+import ChatImage from './ChatImage';
 import React, { useState, useEffect, useRef, useCallback, useMemo } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Send, Check, CheckCheck, X, Pencil, Reply, Smile, Paperclip, Pin, PinOff, MoreVertical, Ban, ShieldCheck } from 'lucide-react';
@@ -30,7 +33,7 @@ const linkify = (text: string, onDark: boolean): React.ReactNode[] =>
     if (/\.(jpe?g|gif|png|webp)(\?.*)?$/i.test(part)) {
       return (
         <a key={i} href={part} target="_blank" rel="noopener noreferrer" className="block my-1 w-fit" onClick={e => e.stopPropagation()}>
-          <img src={part} alt="" loading="lazy" className="max-w-[260px] sm:max-w-[340px] max-h-64 rounded-lg object-contain bg-black/20" />
+          <ChatImage src={part} alt="" loading="lazy" className="max-w-[260px] sm:max-w-[340px] max-h-64 rounded-lg object-contain bg-black/20" />
         </a>
       );
     }
@@ -282,7 +285,7 @@ const DMChatRoom: React.FC<DMChatRoomProps> = ({ currentUser, targetUser, API_BA
   };
 
   // Boş kutuda ↑ = son mesajını düzenle
-  const handleInputKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
+  const handleInputKeyDown = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
     if (e.key !== 'ArrowUp' || newMessage) return;
     const lastMine = [...messages].reverse().find(m => m.senderId === currentUser.id && !m.isDeleted && !m.fileUrl);
     if (lastMine) { e.preventDefault(); startEditing(lastMine); }
@@ -356,7 +359,7 @@ const DMChatRoom: React.FC<DMChatRoomProps> = ({ currentUser, targetUser, API_BA
                 const date = new Date(targetUser.lastSeen);
                 const now = new Date();
                 const isToday = date.getDate() === now.getDate() && date.getMonth() === now.getMonth() && date.getFullYear() === now.getFullYear();
-                const timeStr = date.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+                const timeStr = formatClock(date);
                 return isToday ? `Bugün ${timeStr}` : `${date.toLocaleDateString()} ${timeStr}`;
               })()}` : 'Çevrimdışı'}
             </p>
@@ -389,7 +392,7 @@ const DMChatRoom: React.FC<DMChatRoomProps> = ({ currentUser, targetUser, API_BA
         </div>
       </div>
 
-      <div ref={chatScrollRef} onScroll={handleChatScroll} className="flex-1 overflow-y-auto custom-scrollbar p-4 sm:p-6 space-y-6">
+      <div ref={chatScrollRef} onScroll={handleChatScroll} className="flex-1 overflow-y-auto custom-scrollbar p-4 sm:p-6 space-y-6 msg-list">
         {isLoading ? (
           <div className="flex items-center justify-center h-full text-white/30">Yükleniyor...</div>
         ) : messages.length === 0 ? (
@@ -455,7 +458,7 @@ const DMChatRoom: React.FC<DMChatRoomProps> = ({ currentUser, targetUser, API_BA
                     </div>
 
                     <div 
-                      className={`rounded-2xl px-5 py-3 cursor-pointer ${editingMessageId === msg.id ? 'msg-editing' : ''} ${isMe ? 'bg-primary-main text-white rounded-br-none shadow-[0_4px_20px_rgba(var(--accent-rgb),0.3)]' : 'bubble-in text-white/90 rounded-bl-none shadow-lg'}`}
+                      className={`msg-bubble rounded-2xl px-5 py-3 cursor-pointer ${editingMessageId === msg.id ? 'msg-editing' : ''} ${isMe ? 'bg-primary-main text-white rounded-br-none shadow-[0_4px_20px_rgba(var(--accent-rgb),0.3)]' : 'bubble-in text-white/90 rounded-bl-none shadow-lg'}`}
                       title="Kopyalamak için tıkla"
                       onClick={() => { if (!msg.fileUrl && editingMessageId !== msg.id) navigator.clipboard.writeText(msg.content); }}
                     >
@@ -463,10 +466,10 @@ const DMChatRoom: React.FC<DMChatRoomProps> = ({ currentUser, targetUser, API_BA
                       {editingMessageId === msg.id ? (
                         <InlineMessageEditor value={editText} onChange={setEditText} onSave={saveEditing} onCancel={cancelEditing} onDark={isMe} />
                       ) : (!msg.fileUrl || !msg.content.startsWith('[Dosya:')) && (
-                        <p className="text-[15px] leading-relaxed break-words whitespace-pre-wrap">{renderMarkdown(msg.content, `dm${msg.id}`, (t, k) => <React.Fragment key={k}>{linkify(t, isMe)}</React.Fragment>)}{msg.isEdited && <EditedTag />}</p>
+                        <p className="msg-text text-[15px] leading-relaxed break-words whitespace-pre-wrap">{renderMarkdown(msg.content, `dm${msg.id}`, (t, k) => <React.Fragment key={k}>{linkify(t, isMe)}</React.Fragment>)}{msg.isEdited && <EditedTag />}</p>
                       )}
                       <div className={`flex items-center gap-1.5 mt-2 text-[10px] ${isMe ? 'text-white/60 justify-end' : 'text-white/40'}`}>
-                        <span>{new Date(msg.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</span>
+                        <span>{formatClock(msg.createdAt)}</span>
                         {isMe && (
                           msg.isRead ? <CheckCheck size={12} className="text-blue-300" /> : <Check size={12} />
                         )}
@@ -540,8 +543,7 @@ const DMChatRoom: React.FC<DMChatRoomProps> = ({ currentUser, targetUser, API_BA
           </button>
           <input type="file" ref={fileInputRef} className="hidden" onChange={handleFileInputChange} />
 
-          <input
-            type="text"
+          <ComposerInput
             value={newMessage}
             onChange={(e) => {
               setNewMessage(e.target.value);

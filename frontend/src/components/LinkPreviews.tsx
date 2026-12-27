@@ -1,5 +1,6 @@
 import React, { memo, useEffect, useState } from 'react';
 import { Heart, MessageCircle, Play, Repeat2 } from 'lucide-react';
+import { useSettings } from '../contexts/SettingsContext';
 import { extractPreviewUrls, fetchLinkPreview, youtubeIdOf, type LinkPreview } from '../services/linkPreviewApi';
 
 interface LinkPreviewsProps {
@@ -116,7 +117,9 @@ const PreviewItem: React.FC<{ url: string }> = ({ url }) => {
 
 // Mesaj balonunun altında Discord tarzı link kartları
 const LinkPreviews: React.FC<LinkPreviewsProps> = ({ text, align = 'start', compact = false }) => {
-  const urls = extractPreviewUrls(text);
+  const { settings } = useSettings();
+  // Ayarlar > Sohbet > Link önizlemeleri kapalıysa istek de atılmaz
+  const urls = settings.linkPreviews ? extractPreviewUrls(text) : [];
   if (urls.length === 0) return null;
   return (
     <div className={`flex flex-col gap-2 mt-1.5 ${compact ? 'w-[min(280px,65vw)]' : 'w-[min(400px,72vw)]'} ${align === 'end' ? 'items-end self-end' : 'items-start'}`}>

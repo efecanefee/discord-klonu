@@ -634,6 +634,9 @@ using (var scope = app.Services.CreateScope())
         // 19. Şifre değişince eski oturumları kapatmak için
         try { await db.Database.ExecuteSqlRawAsync("ALTER TABLE users ADD COLUMN IF NOT EXISTS password_changed_at timestamp with time zone;"); } catch { }
 
+        // 20. Profil banner resmi/GIF
+        try { await db.Database.ExecuteSqlRawAsync("ALTER TABLE users ADD COLUMN IF NOT EXISTS banner_url text;"); } catch { }
+
     }
     catch (Exception ex)
     {

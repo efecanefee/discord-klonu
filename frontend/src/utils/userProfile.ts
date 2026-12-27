@@ -14,6 +14,7 @@ export interface UserProfile {
     bannerColor?: string | null;
     accentColor?: string | null;
     bio?: string | null;
+    bannerUrl?: string | null;
     createdAt?: string;
 }
 
@@ -57,3 +58,49 @@ export function bannerBackground(color?: string | null): string {
 
 export const PROFILE_SWATCHES = ['#7c3aed', '#2563eb', '#0891b2', '#059669', '#65a30d', '#d97706', '#ea580c', '#e11d48', '#db2777', '#475569'];
 export const MAX_BIO_LENGTH = 190;
+
+export const MAX_BANNER_BYTES = 8 * 1024 * 1024;
+
+// Profil kartı: iki kullanıcının birlikte üye olduğu sunucular
+export interface MutualRoom { id: number; name: string; type: string }
+const mutualCache = new Map<string, { at: number; promise: Promise<MutualRoom[]> }>();
+
+export function useMutualRooms(userId?: string, enabled = true) {
+    const [loaded, setLoaded] = useState<{ id: string; rooms: MutualRoom[] } | null>(null);
+    useEffect(() => {
+        if (!userId || !enabled) return;
+        let alive = true;
+        let hit = mutualCache.get(userId);
+        if (!hit || Date.now() - hit.at >= TTL_MS) {
+            const promise = fetch(`${API_BASE_URL}/api/users/${encodeURIComponent(userId)}/mutual-rooms`, {
+                headers: { 'Authorization': `Bearer ${localStorage.getItem('token')}` },
+            })
+                .then(res => (res.ok ? res.json() as Promise<MutualRoom[]> : []))
+                .catch(() => [] as MutualRoom[]);
+            hit = { at: Date.now(), promise };
+            mutualCache.set(userId, hit);
+        }
+        hit.promise.then(rooms => { if (alive) setLoaded({ id: userId, rooms }); });
+        return () => { alive = false; };
+    }, [userId, enabled]);
+    return userId && loaded?.id === userId ? loaded.rooms : null;
+}
+
+/** "Aralık 2026" */
+export function formatMemberSince(iso?: string): string | null {
+    if (!iso) return null;
+    const d = new Date(iso);
+    if (isNaN(d.getTime())) return null;
+    return d.toLocaleDateString('tr-TR', { month: 'long', year: 'numeric' });
+}
+
+/** JWT'nin verildiği an (saniye, "iat"); okunamazsa 0 */
+export function tokenIssuedAt(token: string | null): number {
+    if (!token) return 0;
+    try {
+        const payload = JSON.parse(atob(token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/')));
+        return Number(payload.iat) || 0;
+    } catch {
+        return 0;
+    }
+}

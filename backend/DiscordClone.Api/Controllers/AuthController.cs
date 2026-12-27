@@ -8,6 +8,8 @@ using System.Security.Claims;
 using System.Text;
 using Microsoft.AspNetCore.Authorization;
 using DiscordClone.Api.Services;
+using DiscordClone.Api.Hubs;
+using Microsoft.AspNetCore.SignalR;
 
 namespace DiscordClone.Api.Controllers
 {
@@ -19,13 +21,16 @@ namespace DiscordClone.Api.Controllers
         private readonly IConfiguration _configuration;
         private readonly IEmailService _emailService;
         private readonly Microsoft.Extensions.Caching.Memory.IMemoryCache _cache;
+        private readonly IHubContext<ChatAndSignalingHub> _hub;
 
-        public AuthController(AppDbContext db, IConfiguration configuration, IEmailService emailService, Microsoft.Extensions.Caching.Memory.IMemoryCache cache)
+        public AuthController(AppDbContext db, IConfiguration configuration, IEmailService emailService, Microsoft.Extensions.Caching.Memory.IMemoryCache cache,
+            IHubContext<ChatAndSignalingHub> hub)
         {
             _db = db;
             _configuration = configuration;
             _emailService = emailService;
             _cache = cache;
+            _hub = hub;
         }
 
         [HttpPost("register")]
@@ -95,28 +100,10 @@ namespace DiscordClone.Api.Controllers
                 // if (!user.IsVerified)
                 //     return Unauthorized("E-posta adresiniz henüz doğrulanmamış. Lütfen e-postanızı kontrol edin.");
 
-                var tokenHandler = new JwtSecurityTokenHandler();
-                var jwtKey = _configuration["Jwt:Key"]!; // Program.cs baslangicta dogrular
-                var key = Encoding.ASCII.GetBytes(jwtKey);
-                
-                var tokenDescriptor = new SecurityTokenDescriptor
-                {
-                    Subject = new ClaimsIdentity(new[]
-                    {
-                        new Claim(ClaimTypes.NameIdentifier, user.Id),
-                        new Claim(ClaimTypes.Name, user.Username),
-                        new Claim("AvatarId", user.AvatarId ?? "default"),
-                        new Claim("FirstName", user.FirstName ?? ""),
-                        new Claim("LastName", user.LastName ?? "")
-                    }),
-                    Expires = DateTime.UtcNow.AddDays(7),
-                    SigningCredentials = new SigningCredentials(new SymmetricSecurityKey(key), SecurityAlgorithms.HmacSha256Signature)
-                };
-                
-                var token = tokenHandler.CreateToken(tokenDescriptor);
+                var jwt = AuthTokens.Create(user, _configuration["Jwt:Key"]!); // Program.cs baslangicta dogrular
 
                 return Ok(new { 
-                    token = tokenHandler.WriteToken(token), 
+                    token = jwt, 
                     userId = user.Id,
                     username = user.Username,
                     avatarId = user.AvatarId ?? "default",
@@ -129,6 +116,7 @@ namespace DiscordClone.Api.Controllers
                     showLastSeen = user.ShowLastSeen,
                     bannerColor = user.BannerColor,
                     accentColor = user.AccentColor,
+                    bannerUrl = user.BannerUrl,
                     bio = user.Bio
                 });
             }
@@ -215,10 +203,86 @@ namespace DiscordClone.Api.Controllers
             // Şifre değişti: önceden açılmış tüm oturumlar (çalınmış olanlar dahil) kapanır
             user.PasswordChangedAt = DateTime.UtcNow;
             await _db.SaveChangesAsync();
-            SessionRevocation.Forget(_cache, user.Id);
+            await RevokeSessionsNotifyAsync(user);
 
             return Ok(new { message = "Şifreniz başarıyla güncellendi. Yeni şifrenizle giriş yapabilirsiniz." });
         }
+        // ===== Ayarlar > Hesap =====
+
+        [Authorize]
+        [HttpGet("account")]
+        public async Task<IActionResult> GetAccount()
+        {
+            var userId = User.FindFirst(ClaimTypes.NameIdentifier)?.Value;
+            if (userId == null) return Unauthorized();
+            var account = await _db.Users.AsNoTracking()
+                .Where(u => u.Id == userId)
+                .Select(u => new { u.Email, u.Username, u.CreatedAt })
+                .FirstOrDefaultAsync();
+            return account == null ? NotFound() : Ok(account);
+        }
+
+        public class ChangePasswordDto
+        {
+            public string CurrentPassword { get; set; } = string.Empty;
+            public string NewPassword { get; set; } = string.Empty;
+        }
+
+        // Giriş yapmışken şifre değiştirme. Diğer cihazlardaki oturumlar kapanır
+        // (SessionRevocation), bu cihaz yeni token ile devam eder.
+        [Authorize]
+        [HttpPost("change-password")]
+        [Microsoft.AspNetCore.RateLimiting.EnableRateLimiting("account")]
+        public async Task<IActionResult> ChangePassword([FromBody] ChangePasswordDto request)
+        {
+            var userId = User.FindFirst(ClaimTypes.NameIdentifier)?.Value;
+            if (userId == null) return Unauthorized();
+            var user = await _db.Users.FirstOrDefaultAsync(u => u.Id == userId);
+            if (user == null) return NotFound();
+
+            if (!BCrypt.Net.BCrypt.Verify(request.CurrentPassword ?? "", user.PasswordHash))
+                return BadRequest("Mevcut şifre yanlış.");
+            var passwordError = PasswordRules.Check(request.NewPassword);
+            if (passwordError != null) return BadRequest(passwordError);
+            if (request.NewPassword == request.CurrentPassword)
+                return BadRequest("Yeni şifre eskisiyle aynı olamaz.");
+
+            user.PasswordHash = BCrypt.Net.BCrypt.HashPassword(request.NewPassword);
+            user.PasswordChangedAt = DateTime.UtcNow;
+            await _db.SaveChangesAsync();
+            await RevokeSessionsNotifyAsync(user);
+
+            return Ok(new { token = AuthTokens.Create(user, _configuration["Jwt:Key"]!) });
+        }
+
+        // Diğer tüm cihazlardaki oturumları kapatır. Şifre değişimiyle aynı
+        // iptal yolunu kullanır (password_changed_at = şimdi); bu cihaza yeni token verilir.
+        [Authorize]
+        [HttpPost("logout-others")]
+        public async Task<IActionResult> LogoutOthers()
+        {
+            var userId = User.FindFirst(ClaimTypes.NameIdentifier)?.Value;
+            if (userId == null) return Unauthorized();
+            var user = await _db.Users.FirstOrDefaultAsync(u => u.Id == userId);
+            if (user == null) return NotFound();
+
+            user.PasswordChangedAt = DateTime.UtcNow;
+            await _db.SaveChangesAsync();
+            await RevokeSessionsNotifyAsync(user);
+
+            return Ok(new { token = AuthTokens.Create(user, _configuration["Jwt:Key"]!) });
+        }
+
+        // Önbelleği tazele ve açık bağlantılara haber ver: tokenı bu andan eski
+        // olan istemci kendini kapatır. İşlemi yapan cihaz yeni tokenı HTTP
+        // yanıtıyla aldığı için açık kalır.
+        private async Task RevokeSessionsNotifyAsync(User user)
+        {
+            SessionRevocation.Forget(_cache, user.Id);
+            var revokedAt = new DateTimeOffset(DateTime.SpecifyKind(user.PasswordChangedAt!.Value, DateTimeKind.Utc)).ToUnixTimeSeconds();
+            try { await _hub.Clients.User(user.Id).SendAsync("SessionsRevoked", revokedAt); } catch { }
+        }
+
         [Authorize]
         [HttpPut("profile")]
         public async Task<IActionResult> UpdateProfile([FromBody] UpdateProfileDto request)
@@ -267,6 +331,14 @@ namespace DiscordClone.Api.Controllers
                 if (request.AccentColor != "" && !ProfileColors.IsValid(request.AccentColor)) return BadRequest("Geçersiz vurgu rengi.");
                 user.AccentColor = request.AccentColor == "" ? null : request.AccentColor;
             }
+            if (request.BannerUrl != null)
+            {
+                var url = request.BannerUrl.Trim();
+                // Yalnızca yüklenen dosyanın http(s) adresi; CSS'e değil <img src>'ye basılır
+                if (url != "" && (url.Length > 500 || !(url.StartsWith("https://") || url.StartsWith("http://"))))
+                    return BadRequest("Geçersiz banner resmi.");
+                user.BannerUrl = url == "" ? null : url;
+            }
             if (request.Bio != null)
             {
                 var bio = request.Bio.Trim();
@@ -290,33 +362,18 @@ namespace DiscordClone.Api.Controllers
             }
 
             // Yeni JWT üret (Username değiştiği için claimlerin güncellenmesi gerekir)
-            var tokenHandler = new JwtSecurityTokenHandler();
-            var jwtKey = _configuration["Jwt:Key"]!; // Program.cs baslangicta dogrular
-            var key = Encoding.ASCII.GetBytes(jwtKey);
-            var tokenDescriptor = new SecurityTokenDescriptor
-            {
-                Subject = new ClaimsIdentity(new[]
-                {
-                    new Claim(ClaimTypes.NameIdentifier, user.Id),
-                    new Claim(ClaimTypes.Name, user.Username),
-                    new Claim("AvatarId", user.AvatarId ?? "default"),
-                    new Claim("FirstName", user.FirstName ?? ""),
-                    new Claim("LastName", user.LastName ?? "")
-                }),
-                Expires = DateTime.UtcNow.AddDays(7),
-                SigningCredentials = new SigningCredentials(new SymmetricSecurityKey(key), SecurityAlgorithms.HmacSha256Signature)
-            };
-            var token = tokenHandler.CreateToken(tokenDescriptor);
+            var jwt = AuthTokens.Create(user, _configuration["Jwt:Key"]!);
 
             return Ok(new { 
                 message = "Profil güncellendi.",
-                token = tokenHandler.WriteToken(token),
+                token = jwt,
                 username = user.Username,
                 firstName = user.FirstName,
                 lastName = user.LastName,
                 avatarId = user.AvatarId,
                 bannerColor = user.BannerColor,
                 accentColor = user.AccentColor,
+                bannerUrl = user.BannerUrl,
                 bio = user.Bio
             });
         }
@@ -343,6 +400,7 @@ namespace DiscordClone.Api.Controllers
         public string? BannerColor { get; set; }
         public string? AccentColor { get; set; }
         public string? Bio { get; set; }
+        public string? BannerUrl { get; set; }
     }
 
     public static class UsernameRules

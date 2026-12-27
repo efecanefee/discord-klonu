@@ -400,6 +400,13 @@ class SignalRService {
     // ==========================================
     
     // Kullanıcı durum değişimi (Online, Offline)
+    // Şifre değişti ya da "diğer cihazlardan çıkış" yapıldı: bu andan (unix saniye) önce verilmiş tokenı olan istemci çıkar
+    public onSessionsRevoked(callback: (revokedAt: number) => void) {
+        this.connection?.on('SessionsRevoked', callback);
+    }
+    public offSessionsRevoked(callback: (revokedAt: number) => void) {
+        this.connection?.off('SessionsRevoked', callback);
+    }
     public onUserStatusChanged(callback: (data: { userId: string, status: string, message?: string, lastSeen?: string }) => void) {
         this.connection?.on('UserStatusChanged', callback);
     }

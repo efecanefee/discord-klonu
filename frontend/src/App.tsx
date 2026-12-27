@@ -4,11 +4,12 @@ import TextChatRoom from './components/TextChatRoom';
 import DMChatRoom from './components/DMChatRoom';
 import { useUnreadCounts } from './hooks/useUnreadCounts';
 import MiniDock from './components/MiniDock';
-import ProfileModal, { type ProfileSaveData } from './components/ProfileModal';
+import { type ProfileSaveData } from './components/ProfileEditor';
 import CreateRoomModal from './components/CreateRoomModal';
 import MyServersPanel from './components/MyServersPanel';
 import NewMessageModal, { type UserData as ModalUserData } from './components/NewMessageModal';
-import SettingsModal from './components/SettingsModal';
+import SettingsModal, { type SettingsTab } from './components/SettingsModal';
+import { tokenIssuedAt } from './utils/userProfile';
 import StatusMenu from './components/StatusMenu';
 import { useSettings } from './contexts/SettingsContext';
 import { renderAvatar } from './constants/avatars';
@@ -107,7 +108,6 @@ function App() {
   const [userId, setUserId] = useState(localStorage.getItem('userId') || '');
   // Oda/kanal okunmamış rozetleri (yalnızca giriş yapılmışken)
   const unread = useUnreadCounts(!!userId);
-  const [isProfileModalOpen, setIsProfileModalOpen] = useState(false);
   // Varsayilan kapali: lobi ilk boyamada DM listesini render etmesin.
   const [isDMOpen, setIsDMOpen] = useState(false);
   const { micBlocked: isMicMuted, deafened: isDeafened } = useVoiceControls();
@@ -127,6 +127,9 @@ function App() {
   const [focused, setFocused] = useState<'username' | 'email' | 'password' | 'passwordConfirm' | null>(null);
   const [isSidebarOpen, setIsSidebarOpen] = useState(false);
   const [isSettingsModalOpen, setIsSettingsModalOpen] = useState(false);
+  const [settingsTab, setSettingsTab] = useState<SettingsTab>('account');
+  // Ayarlar tek yerde: "Profili düzenle" de ayarların Profil sekmesini açar
+  const openSettings = (tab: SettingsTab = 'account') => { setSettingsTab(tab); setIsSettingsModalOpen(true); };
   const { settings } = useSettings();
   const chatPrefs = useChatPrefs();
   // DM listesi: engellediklerim gizli, sabitlenenler en üstte (sabitleme sırasıyla)
@@ -431,12 +434,28 @@ function App() {
       setActiveDMUser(prev => prev?.id === id ? { ...prev, customStatus: status, customStatusMessage: message, lastSeen } : prev);
     };
 
+    // Başka bir cihazdan "diğer cihazlardan çıkış" ya da şifre değişimi yapıldı.
+    // Sunucu o andan önce verilmiş tokenları zaten reddediyor; bu yalnızca açık
+    // sekmenin hemen kapanması için. İşlemi yapan cihaz yeni tokenı HTTP
+    // yanıtıyla alır; yanıtın yerleşmesi için kısa bekleyip tokenımızın
+    // verildiği ana bakıyoruz.
+    let revokeTimer: ReturnType<typeof setTimeout> | undefined;
+    const handleSessionsRevoked = (revokedAt: number) => {
+      clearTimeout(revokeTimer);
+      revokeTimer = setTimeout(() => {
+        if (tokenIssuedAt(localStorage.getItem('token')) < revokedAt) handleLogout();
+      }, 2000);
+    };
+
     signalrService.onReceiveDirectMessage(handleReceiveDM);
     signalrService.onUserStatusChanged(handleUserStatusChanged);
+    signalrService.onSessionsRevoked(handleSessionsRevoked);
 
     return () => {
+      clearTimeout(revokeTimer);
       signalrService.offReceiveDirectMessage(handleReceiveDM);
       signalrService.offUserStatusChanged(handleUserStatusChanged);
+      signalrService.offSessionsRevoked(handleSessionsRevoked);
     };
   }, [userId, inDMRoom, roomDMUser, settings.dmNotificationsEnabled]);
 
@@ -886,6 +905,18 @@ function App() {
     setAvatarId(result.avatarId || 'default');
   };
 
+  const settingsModalEl = (
+    <SettingsModal
+      isOpen={isSettingsModalOpen}
+      initialTab={settingsTab}
+      onClose={() => setIsSettingsModalOpen(false)}
+      showLastSeen={myShowLastSeen}
+      onUpdatePrivacy={handleUpdatePrivacy}
+      profile={{ userId, username, firstName, lastName, avatarId, onSave: handleProfileSave }}
+      onLogout={handleLogout}
+    />
+  );
+
   // Sabit odalar (Ana Salon, Müzik Odası) ve SES odaları → ChatRoom (WebRTC).
   // Topluluk YAZI odaları → TextChatRoom (sadece mesajlaşma).
   const isVoiceStyle = !!activeRoom && (activeRoom.id < 0 || activeRoom.name === 'Ana Salon' || activeRoom.name === 'Müzik Odası' || activeRoom.type === 'voice');
@@ -941,8 +972,8 @@ function App() {
           activeDMUserId={roomDMUser?.id}
           onLogoClick={handleReturnToLobby}
           onSelectDM={handleOpenRoomDM}
-          onOpenProfile={() => setIsProfileModalOpen(true)}
-          onOpenSettings={() => setIsSettingsModalOpen(true)}
+          onOpenProfile={() => openSettings('profile')}
+          onOpenSettings={() => openSettings()}
           onNewMessage={() => setIsNewMessageModalOpen(true)}
         />
 
@@ -950,12 +981,12 @@ function App() {
         <div className="flex-1 min-w-0 relative">
           {isVoiceStyle ? (
             <ChatRoom key={activeRoom.id} username={username} avatarId={avatarId} roomId={roomId} roomDbId={activeRoom.id} myUserId={userId} roomDescription={activeRoom.description} onLeave={handleDisconnectRoom}
-              onOpenProfile={() => setIsProfileModalOpen(true)}
+              onOpenProfile={() => openSettings('profile')}
               onOpenDM={(pu) => { if (pu.userId) handleOpenRoomDM({ id: pu.userId, username: pu.username, firstName: '', lastName: '', avatarId: pu.avatarId || 'default', customStatus: 'online' }); }}
             />
           ) : (
             <TextChatRoom key={activeRoom.id} username={username} avatarId={avatarId} roomId={roomId} roomDbId={activeRoom.id} myUserId={userId} roomInfo={{ name: activeRoom.name, description: activeRoom.description, createdBy: activeRoom.createdBy, roomCode: activeRoom.roomCode }} onLeave={handleDisconnectRoom}
-              onOpenProfile={() => setIsProfileModalOpen(true)}
+              onOpenProfile={() => openSettings('profile')}
               onOpenDM={(pu) => { if (pu.userId) handleOpenRoomDM({ id: pu.userId, username: pu.username, firstName: '', lastName: '', avatarId: pu.avatarId || 'default', customStatus: 'online' }); }}
             />
           )}
@@ -1018,22 +1049,7 @@ function App() {
         <ConnectionStatusBanner />
         <MicWarning />
         {/* Oda içinden erişilebilen modallar */}
-        <ProfileModal
-          isOpen={isProfileModalOpen}
-          userId={userId}
-          onClose={() => setIsProfileModalOpen(false)}
-          currentUsername={username}
-          currentFirstName={firstName}
-          currentLastName={lastName}
-          currentAvatarId={avatarId}
-          onSave={handleProfileSave}
-        />
-        <SettingsModal
-          isOpen={isSettingsModalOpen}
-          onClose={() => setIsSettingsModalOpen(false)}
-          showLastSeen={myShowLastSeen}
-          onUpdatePrivacy={handleUpdatePrivacy}
-        />
+        {settingsModalEl}
         <NewMessageModal
           isOpen={isNewMessageModalOpen}
           onClose={() => setIsNewMessageModalOpen(false)}
@@ -1121,7 +1137,7 @@ function App() {
                 if (target.closest('.avatar-container')) {
                   setIsStatusMenuOpen(prev => !prev);
                 } else {
-                  setIsProfileModalOpen(true);
+                  openSettings('profile');
                 }
               }}
               className="flex items-center gap-2 flex-1 hover:bg-white/10 p-1 rounded-full transition-all group overflow-hidden"
@@ -1153,7 +1169,7 @@ function App() {
                 {isDeafened ? <HeadphoneOff size={18} className="text-red-400" /> : <Headphones size={18} />}
               </button>
               <button 
-                onClick={() => setIsSettingsModalOpen(true)}
+                onClick={() => openSettings()}
                 className="p-1.5 rounded-full hover:bg-white/10 text-white/70 hover:text-white transition-colors"
                 title="Ayarlar"
               >
@@ -1274,16 +1290,6 @@ function App() {
         </>
       )}
 
-      <ProfileModal 
-        isOpen={isProfileModalOpen}
-        userId={userId}
-        onClose={() => setIsProfileModalOpen(false)}
-        currentUsername={username}
-        currentFirstName={firstName}
-        currentLastName={lastName}
-        currentAvatarId={avatarId}
-        onSave={handleProfileSave}
-      />
 
       <NewMessageModal
         isOpen={isNewMessageModalOpen}
@@ -1363,8 +1369,8 @@ function App() {
           onRooms={() => { setIsSidebarOpen(false); window.scrollTo({ top: 0, behavior: 'smooth' }); }}
           onMessages={() => { setIsDMOpen(true); setIsSidebarOpen(true); }}
           onCreateRoom={() => { setIsSidebarOpen(false); setIsCreateRoomModalOpen(true); }}
-          onProfile={() => { setIsSidebarOpen(false); setIsProfileModalOpen(true); }}
-          onSettings={() => { setIsSidebarOpen(false); setIsSettingsModalOpen(true); }}
+          onProfile={() => { setIsSidebarOpen(false); openSettings('profile'); }}
+          onSettings={() => { setIsSidebarOpen(false); openSettings(); }}
         />
       )}
 
@@ -2069,12 +2075,7 @@ function App() {
         </a>
       </motion.div>
 
-      <SettingsModal
-        isOpen={isSettingsModalOpen}
-        onClose={() => setIsSettingsModalOpen(false)}
-        showLastSeen={myShowLastSeen}
-        onUpdatePrivacy={handleUpdatePrivacy}
-      />
+      {settingsModalEl}
     </div>
     </>
   );

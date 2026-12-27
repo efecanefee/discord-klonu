@@ -1410,3 +1410,34 @@ html.simple-mode [id^="msg-"] { animation: none; }
 .group\/dmbar:hover .tif-peek-inner { transform: translateY(3px); }
 html.reduce-motion .tif-peek-inner { transition: none; }
 .tif-peek .tifanny { filter: none !important; }
+
+/* ===== Ayarlar > Sohbet: yazı boyutu ve sık liste =====
+   Katmansız kurallar: Tailwind utility'lerinin (text-[15px], px-5 ...)
+   üstüne çıkar. Varsayılan ölçek 1 = bugünkü görünüm. */
+:root { --chat-scale: 1; }
+html[data-chat-font="small"] { --chat-scale: 0.867; }
+html[data-chat-font="large"] { --chat-scale: 1.134; }
+html[data-chat-font="xlarge"] { --chat-scale: 1.267; }
+.msg-text { font-size: calc(15px * var(--chat-scale)); }
+.msg-text-sm { font-size: calc(13px * var(--chat-scale)); }
+
+html.chat-compact .msg-list > :not(:last-child) { margin-block-end: 8px; }
+html.chat-compact .msg-bubble { padding: 6px 12px; }
+html.chat-compact .msg-text { line-height: 1.45; padding: 0; }
+html.chat-compact .msg-avatar { width: 28px; height: 28px; font-size: 14px; margin-top: 2px; border-width: 1px; }
+
+/* Ayarlar araması: bulunan ayara gidince bir kez vurgulanır */
+.setting-flash { animation: setting-flash 1.6s ease-out 1; }
+@keyframes setting-flash {
+  0%, 35% { box-shadow: 0 0 0 2px rgba(var(--accent-rgb), 0.7); }
+  100% { box-shadow: 0 0 0 2px rgba(var(--accent-rgb), 0); }
+}
+
+/* GIF otomatik oynatma kapalı: ilk kare üstünde küçük etiket */
+.gif-badge {
+  position: absolute; left: 6px; bottom: 6px;
+  padding: 1px 6px; border-radius: 6px;
+  font-size: 10px; font-weight: 700; letter-spacing: 0.02em;
+  color: #fff; background: rgba(0,0,0,0.65);
+  pointer-events: none;
+}
